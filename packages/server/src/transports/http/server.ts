@@ -98,6 +98,7 @@ export function buildHttpServer(
     authMode,
     backups: opts.backups,
     version: versionInfo(skill?.version),
+    publicUrl: opts.publicUrl,
   });
 
   // Prometheus scrape endpoint (design 12.6): own token if configured, else like /api; open only

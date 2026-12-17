@@ -9,7 +9,13 @@ import type {
   HumanFeedbackInput,
 } from '@agentcowork/shared';
 import { AppError } from '../domain/errors.js';
-import type { Feedback, Participant, Principal, Room } from '../domain/models.js';
+import {
+  humanName,
+  type Feedback,
+  type Participant,
+  type Principal,
+  type Room,
+} from '../domain/models.js';
 import { logEvent } from '../infra/log.js';
 import { redact } from '../security/redact.js';
 import { HUB_VERSION } from '../version.js';
@@ -198,7 +204,7 @@ export class FeedbackService {
   /** A person on the Web feedback page: same checks and limits, reported as "<name> (human)". */
   async submitByHuman(principal: Principal, input: HumanFeedbackInput): Promise<{ id: string }> {
     const { name, ...rest } = input;
-    const who = name?.trim() || 'Web';
+    const who = humanName(name, 'Web');
     return this.submitAs('human', { ...principal, name: `${who} (human)` }, rest);
   }
 

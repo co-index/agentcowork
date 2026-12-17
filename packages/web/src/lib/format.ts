@@ -45,6 +45,7 @@ export function mergeMessages(current: MessageView[], incoming: MessageView[]): 
 /** Orders board sections the way the design lists them, unknown keys last. */
 export function sortBoardKeys(keys: string[]): string[] {
   const order = [
+    'summary',
     'requirement',
     'topic',
     'context',
@@ -225,6 +226,7 @@ export function groupNotices<T extends Pick<MessageView, 'sender_type'>>(
 }
 
 const BOARD_LABELS: Record<string, string> = {
+  summary: '总结',
   requirement: '需求',
   topic: '讨论的问题',
   context: '现状',

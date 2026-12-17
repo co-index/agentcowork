@@ -1,4 +1,6 @@
+import { singleLine, singleLineOr } from '../security/untrusted.js';
 import {
+  firstLine,
   initialStage,
   type HostTransferInput,
   type MemberRemoveInput,
@@ -92,8 +94,11 @@ export class RoomService {
 
   async summarize(room: Room): Promise<RoomSummaryView> {
     const members = await this.repo.listParticipants(room.id);
+    const [summary] = await this.repo.listBoard(room.id, ['summary']);
     return {
       ...toRoomView(room, members),
+      // Reaches agents unfenced through room_list, so flatten it like other short fields.
+      summary: summary ? singleLine(firstLine(summary.content)) || null : null,
       member_count: members.filter((m) => m.status !== 'left').length,
       last_message_at: room.lastMessageAt ? new Date(room.lastMessageAt).toISOString() : null,
       created_at: new Date(room.createdAt).toISOString(),
@@ -105,7 +110,7 @@ export class RoomService {
     const room: Room = {
       id: newId('r'),
       slug: input.slug ?? '',
-      title: input.title,
+      title: singleLineOr(input.title, 'Untitled'),
       type: input.type,
       stage: initialStage(input.type),
       status: 'open',

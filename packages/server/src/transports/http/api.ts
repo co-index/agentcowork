@@ -17,7 +17,10 @@ import type { Services } from '../../app.js';
 import type { AuthMode } from '../../config.js';
 import type { BackupScheduler } from '../../infra/backup-scheduler.js';
 import { AppError } from '../../domain/errors.js';
-import { WEB_CLIENT, type Principal } from '../../domain/models.js';
+import { humanName, WEB_CLIENT, type Principal } from '../../domain/models.js';
+
+/** Optional name of the person acting on the Web; flattened by humanName() before use. */
+const HumanNameSchema = z.string().min(1).max(64).optional();
 import { stagesFor } from '../../domain/stages.js';
 import { RESTART_ADVICE, RESTART_RETRY_SECONDS } from '../../services/lifecycle.js';
 import type { AuthProvider } from '../../services/ports.js';
@@ -60,7 +63,13 @@ export function registerApi(
   services: Services,
   auth: AuthProvider,
   maxEventStreams = Infinity,
-  extras: { authMode?: AuthMode; backups?: BackupScheduler; version?: VersionInfo } = {},
+  extras: {
+    authMode?: AuthMode;
+    backups?: BackupScheduler;
+    version?: VersionInfo;
+    /** AGENTCOWORK_PUBLIC_URL: the address teammates use, for invite links (design 12). */
+    publicUrl?: string;
+  } = {},
 ) {
   const streams = { open: 0, max: maxEventStreams };
   services.metrics.addCollector(() => [
@@ -108,6 +117,7 @@ export function registerApi(
       api.get('/version', async () => ({
         ...(extras.version ?? versionInfo(undefined)),
         auth: extras.authMode ?? 'token',
+        ...(extras.publicUrl ? { public_url: extras.publicUrl } : {}),
       }));
 
       api.get('/rooms', async () => services.rooms.list({ status: ['open', 'paused', 'closed'] }));
@@ -140,7 +150,7 @@ export function registerApi(
       api.post('/rooms/:room/stage', async (req) => {
         const body = z
           .object({
-            name: z.string().min(1).max(64).optional(),
+            name: HumanNameSchema,
             stage: StageSchema,
             allow_absent: z.boolean().optional(),
             allow_incomplete: z.boolean().optional(),
@@ -149,53 +159,53 @@ export function registerApi(
         return services.stages.setByHuman(
           req.principal!,
           roomParam(req),
-          body.name ?? 'Human',
+          humanName(body.name),
           body.stage,
           { allowAbsent: body.allow_absent, allowIncomplete: body.allow_incomplete },
         );
       });
 
       api.post('/rooms/:room/pause', async (req) => {
-        const body = z.object({ name: z.string().min(1).max(64).optional() }).parse(req.body ?? {});
-        return services.stages.pauseByHuman(req.principal!, roomParam(req), body.name ?? 'Human');
+        const body = z.object({ name: HumanNameSchema }).parse(req.body ?? {});
+        return services.stages.pauseByHuman(req.principal!, roomParam(req), humanName(body.name));
       });
 
       api.post('/rooms/:room/resume', async (req) => {
-        const body = z.object({ name: z.string().min(1).max(64).optional() }).parse(req.body ?? {});
-        return services.stages.resumeByHuman(req.principal!, roomParam(req), body.name ?? 'Human');
+        const body = z.object({ name: HumanNameSchema }).parse(req.body ?? {});
+        return services.stages.resumeByHuman(req.principal!, roomParam(req), humanName(body.name));
       });
 
       api.post('/rooms/:room/close', async (req) => {
-        const body = z.object({ name: z.string().min(1).max(64).optional() }).parse(req.body ?? {});
-        return services.rooms.closeByHuman(req.principal!, roomParam(req), body.name ?? 'Human');
+        const body = z.object({ name: HumanNameSchema }).parse(req.body ?? {});
+        return services.rooms.closeByHuman(req.principal!, roomParam(req), humanName(body.name));
       });
 
       // A closed room comes back paused; a human resumes it once members return (design 8.5).
       api.post('/rooms/:room/reopen', async (req) => {
-        const body = z.object({ name: z.string().min(1).max(64).optional() }).parse(req.body ?? {});
-        return services.rooms.reopenByHuman(req.principal!, roomParam(req), body.name ?? 'Human');
+        const body = z.object({ name: HumanNameSchema }).parse(req.body ?? {});
+        return services.rooms.reopenByHuman(req.principal!, roomParam(req), humanName(body.name));
       });
 
       api.post('/rooms/:room/host', async (req) => {
         const body = z
-          .object({ name: z.string().min(1).max(64).optional(), to: z.string().min(1).max(64) })
+          .object({ name: HumanNameSchema, to: z.string().min(1).max(64) })
           .parse(req.body);
         return services.rooms.transferHostByHuman(
           req.principal!,
           roomParam(req),
-          body.name ?? 'Human',
+          humanName(body.name),
           body.to,
         );
       });
 
       api.post('/rooms/:room/members/:participant/remove', async (req) => {
         const { participant } = req.params as { participant: string };
-        const body = z.object({ name: z.string().min(1).max(64).optional() }).parse(req.body ?? {});
+        const body = z.object({ name: HumanNameSchema }).parse(req.body ?? {});
         return services.rooms.removeByHuman(
           req.principal!,
           roomParam(req),
           participant,
-          body.name ?? 'Human',
+          humanName(body.name),
         );
       });
 

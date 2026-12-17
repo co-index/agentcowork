@@ -96,7 +96,8 @@ export function DevTaskControl({
       placeholder="复制开发任务…"
       onChange={(id) => {
         const member = candidates.find((m) => m.participant_id === id);
-        if (member) onCopy(member);
+        // After the menu closes and gives focus back: the plain-HTTP copy fallback needs focus.
+        if (member) setTimeout(() => onCopy(member), 0);
         setPicks((n) => n + 1);
       }}
       options={candidates.map((m) => ({ value: m.participant_id, label: seatLabel(m) }))}

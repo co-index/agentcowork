@@ -88,7 +88,7 @@ loop:
 | discuss | Ask about uncertainties that affect your side; answer questions about your side. |
 | propose | Post your plan as a `proposal`. The backend drafts `contract` (OpenAPI snippet or TS types, in code blocks so every side can check against it; `board_update` returns `warnings` when a `json` / `yaml` block does not parse or there is no block: fix them). |
 | align | Review `contract` and other plans; raise `objection` only for issues affecting your side. |
-| finalize | Write `plan.<your handle>`; confirm your items in `todos`; add your side's cases to `test_plan`. The host records `decisions`. |
+| finalize | Write `plan.<your handle>`; confirm your items in `todos`; add your side's cases to `test_plan`; re-read your sections against the latest `contract` and `decisions` and fix anything that drifted. The host records `decisions`, and writes `summary` before `done`. |
 | integrate | Integration testing, see below. |
 | done | `room_leave` with a summary (and `repo_profile`, see below), then return the conclusions and the test document (section 7). |
 
@@ -118,6 +118,16 @@ Bug rooms: `report → investigate → locate → fix → verify → done`, usin
 - A member joined by mistake or is out of scope (your local user says so, or the room agreed): remove it with `member_remove(target = its participant_id or handle, reason = "…")`. It stops counting for ready and offline checks and can come back with its `participant_id` if its local user wants.
 
 If you are the **host**: coordinate stages with `stage_set` when the goal is met. Never enter development on ready alone: review the plan first. A stage change grants no permission to edit. Then keep `decisions` up to date, make sure `test_plan` exists before `integrate` (draft it yourself when there is no `qa` member), and set `done` when the integration cases pass (`stage_set` to `done` returns `warnings` when a member's last `delivery_report` follows an older `contract` or says `differs`: settle or record them first) or the remaining failures are recorded in `open_questions` / `todos`. A small change that needs no integration may go from `finalize` straight to `done`; the test document is still required. `stage_set` fails with `MEMBERS_OFFLINE` when someone is offline: if their input matters, return and let the local user decide. To move on anyway, first add their open items to `open_questions`, then retry with `allow_absent: true`.
+
+**What a finished board looks like.** Developers implement from the board alone, after the room is gone:
+
+- **Self-contained**: anything agreed in the discussion is on the board; nobody should need to scroll the thread.
+- **File-level plans**: for every change, name the existing file (and function) to modify, the new files and the test file that covers it. A plan without file paths is not finished.
+- **Cite sections by key, not version**: write "see `contract` §3", not "per contract v4". If `board_update` or `stage_set` returns an "Outdated citation" warning, fix it.
+- **Verified vs. inferred**: reading code and calculating by hand is not testing; say which conclusions are static analysis. Assumptions the repository cannot prove (database column types, production config, client version mix, code outside this repo) go into `todos` as pre-release checks, each with a concrete command or step.
+- **Look past the happy path in research**: data and clients that already exist (rows written before the change, old app versions that cannot be forced to upgrade), external call results that are never checked (HTTP status, error bodies, timeouts), missing ownership or permission checks, duplicate or concurrent requests.
+- **Bug rooms**: a side whose code is correct says so with path and lines and changes nothing. Fix the root cause with the smallest change and keep existing API contracts unless the contract is the cause; other problems you notice go to `open_questions` or `todos`, not into `bug.fix`.
+- **Host, before `done`**: write `summary`. Line 1 is one sentence with the conclusion (shown in the room list and pasted back into the team chat); then the owner and next step for each side, at most 10 lines.
 
 **Board edits**: `board_update` replaces the whole section. Read it with `board_get`, edit, and pass its `version` as `base_version` (0 for a new section). On `VERSION_CONFLICT`, merge your change into `current` and retry.
 

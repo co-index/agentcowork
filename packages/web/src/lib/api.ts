@@ -124,7 +124,8 @@ export async function hubAuthMode(signal?: AbortSignal): Promise<HubAuth | 'unav
   return 'token';
 }
 
-let hubVersion: Promise<{ version: string; commit?: string } | null> | undefined;
+let hubVersion:
+  Promise<{ version: string; commit?: string; public_url?: string } | null> | undefined;
 
 /** The hub's release version for the page footer; asked once, null when it cannot be read. */
 export function fetchHubVersion() {
@@ -134,7 +135,9 @@ export function fetchHubVersion() {
       const res = await fetch('/api/version', {
         headers: token ? { authorization: `Bearer ${token}` } : {},
       });
-      return res.ok ? ((await res.json()) as { version: string; commit?: string }) : null;
+      return res.ok
+        ? ((await res.json()) as { version: string; commit?: string; public_url?: string })
+        : null;
     } catch {
       return null;
     }

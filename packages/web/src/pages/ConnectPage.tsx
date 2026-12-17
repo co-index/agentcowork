@@ -1,3 +1,4 @@
+import { copyText } from '../lib/development';
 import { Check, ChevronLeft, Copy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { IconButton } from '../components/ui/button';
@@ -428,13 +429,11 @@ function CopyBlock({ text, display }: { text: string; display?: string }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
+    // Falls back for plain HTTP; if that fails too, the text is still selectable.
+    if (await copyText(text)) {
       setCopied(true);
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard API needs HTTPS or localhost; the text is still selectable.
     }
   };
   return (

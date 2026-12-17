@@ -1,4 +1,5 @@
 import type { ClientInfo, JoinResult, RepoInfo, RoomJoinInput } from '@agentcowork/shared';
+import { flattenStrings, singleLine } from '../security/untrusted.js';
 import { AppError } from '../domain/errors.js';
 import {
   actorLabel,
@@ -111,6 +112,7 @@ export class RoomMembers {
     input: Pick<RoomJoinInput, 'role' | 'owner' | 'display_name' | 'repo' | 'client'>,
     driver?: string,
   ): Promise<Participant> {
+    input = cleanJoinInput(input);
     const now = this.clock.now();
     const repo = input.repo ? sanitizeRepo(input.repo) : null;
     // Several members may share a role, e.g. two frontend repos (design 8.6).
@@ -168,6 +170,8 @@ export class RoomMembers {
     roomId: string,
     input: RoomJoinInput,
   ): Promise<{ participant?: Participant; ambiguous?: Participant[]; implicit: boolean }> {
+    // Stored fields were cleaned on the way in; compare like with like (design 10.2).
+    input = cleanJoinInput(input);
     if (input.participant_id) {
       const p = await this.repo.findParticipant(input.participant_id);
       // A participant that left (e.g. after a pause) may come back with its identity.
@@ -220,6 +224,7 @@ export class RoomMembers {
     implicit = false,
     driver?: string,
   ): Promise<JoinResult> {
+    input = cleanJoinInput(input);
     const since = found.lastSeenSeq;
     const missed = await this.repo.listMessages(room.id, { afterSeq: since, limit: 1000 });
     const fromOthers = missed.filter((m) => m.participantId !== found.id);
@@ -389,4 +394,19 @@ function normalizeOwner(owner: string | null | undefined): string {
 /** "Ann·frontend·mall-web": whose agent, which side, which repository (design 8.6). */
 function defaultDisplayName(owner: string | undefined, role: string, repoOrUser: string): string {
   return owner ? `${owner}·${role}·${repoOrUser}` : `${role}·${repoOrUser}`;
+}
+
+/** Flattens the short fields a joining agent reports, before anything stores them (design 10.2). */
+function cleanJoinInput<
+  T extends Partial<Pick<RoomJoinInput, 'owner' | 'display_name' | 'repo' | 'client'>>,
+>(input: T): T {
+  const line = (v: string | undefined) =>
+    v === undefined ? undefined : singleLine(v) || undefined;
+  return {
+    ...input,
+    ...(input.display_name !== undefined ? { display_name: line(input.display_name) } : {}),
+    ...(input.owner !== undefined ? { owner: line(input.owner) } : {}),
+    ...(input.repo ? { repo: flattenStrings(input.repo) } : {}),
+    ...(input.client ? { client: flattenStrings(input.client) } : {}),
+  };
 }

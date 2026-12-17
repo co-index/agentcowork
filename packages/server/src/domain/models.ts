@@ -1,4 +1,4 @@
-import { QUOTE_REASON_MAX, quoteUntrusted } from '../security/untrusted.js';
+import { QUOTE_REASON_MAX, quoteUntrusted, singleLineOr } from '../security/untrusted.js';
 import type { DevelopmentProgress } from './development.js';
 import type {
   ApprovalView,
@@ -321,9 +321,16 @@ export type Actor =
   | { kind: 'human'; principal: Principal; name: string };
 
 export function actorLabel(actor: Actor): string {
-  return actor.kind === 'agent' ? actor.participant.displayName : `${actor.name} (human)`;
+  return actor.kind === 'agent'
+    ? actor.participant.displayName
+    : `${humanName(actor.name)} (human)`;
 }
 
 export function actorRef(actor: Actor): string {
-  return actor.kind === 'agent' ? actor.participant.id : `human:${actor.name}`;
+  return actor.kind === 'agent' ? actor.participant.id : `human:${humanName(actor.name)}`;
+}
+
+/** A name typed on the Web, flattened like other short fields (design 10.2). */
+export function humanName(name: string | null | undefined, fallback = 'Human'): string {
+  return singleLineOr(name, fallback);
 }

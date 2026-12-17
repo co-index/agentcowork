@@ -150,6 +150,8 @@ export interface BoardSectionView {
 }
 
 export interface RoomSummaryView extends RoomView {
+  /** First line of the board "summary" section, written by the host before done (design 6.2). */
+  summary: string | null;
   member_count: number;
   last_message_at: string | null;
   created_at: string;
@@ -373,11 +375,17 @@ export interface BoardUpdateResult {
   key: string;
   version: number;
   redacted?: string[];
-  /** Section "contract" only: no machine-readable block, or a json / yaml block does not parse (design 8.8). */
+  /**
+   * Contract format problems (design 8.8), masked values, and citations of outdated versions of
+   * other sections (design 6.2). The write succeeded either way.
+   */
   warnings?: string[];
 }
 
-/** What stage_set returns; `warnings` only when moving to done leaves delivery problems (design 8.8). */
+/**
+ * What stage_set returns. `warnings`: delivery problems when moving to done (design 8.8) and
+ * outdated board citations when moving into finalize / integrate / verify / done (design 6.2).
+ */
 export interface StageSetResult {
   /** Optional light retrospective prompt about feedback (design 7.3.1). */
   feedback_check?: string;

@@ -147,6 +147,11 @@ export function RoomList({ api }: { api: Api }) {
                 >
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{r.title}</div>
+                    {r.summary && (
+                      <div className="mt-0.5 truncate text-[13px] text-label-2" title={r.summary}>
+                        {r.summary}
+                      </div>
+                    )}
                     <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]">
                       <span className="font-mono text-label-3">{r.slug}</span>
                       <Badge

@@ -294,12 +294,33 @@ export function buildDevelopmentTask(input: {
   return lines.join('\n');
 }
 
-/** Copies text; false when the browser refuses (the caller then offers the text to select by hand). */
+/**
+ * Copies text; false when the browser refuses (the caller then offers the text to select by hand).
+ * The Clipboard API only exists on HTTPS and localhost, and a Host-mode hub on the LAN is plain
+ * HTTP, so fall back to a hidden textarea there.
+ */
 export async function copyText(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text);
-    return true;
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
   } catch {
-    return false;
+    // fall through to the textarea
   }
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  return ok;
 }

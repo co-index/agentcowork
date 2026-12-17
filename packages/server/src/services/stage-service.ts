@@ -18,6 +18,7 @@ import {
   type Principal,
   type Room,
 } from '../domain/models.js';
+import { describeStaleRef, isClosingStage, staleRefs } from './board-refs.js';
 import type { Access } from './access.js';
 import {
   formatDuration,
@@ -206,13 +207,21 @@ export class StageService {
       const delivery = warnings.length
         ? `\n\nBefore closing, check the deliveries:\n${warnings.map((w) => `- ${w}`).join('\n')}`
         : '';
+      // Sections citing outdated versions of other sections contradict each other (design 6.2).
+      const stale =
+        forward && isClosingStage(stage) ? staleRefs(await this.repo.listBoard(room.id)) : [];
+      const staleLines = stale.map(describeStaleRef);
+      const outdated = stale.length
+        ? `\n\nThe board cites outdated versions; section owners, fix these before done:\n${staleLines.map((w) => `- ${w}`).join('\n')}`
+        : '';
+      warnings.push(...staleLines.map((l) => `Outdated citation: ${l}`));
       const left = member
         ? `\n\nMembers may move the room back ${MEMBER_ROLLBACK_LIMIT - settings.memberRollbacks!} ` +
           'more time(s); only the host or a human moves it forward again.'
         : '';
       await this.thread.systemLocked(
         room.id,
-        `${change}${resumed}${without} (by ${actorLabel(actor)})${skipped}${reason}${left}${delivery}\n\n${stageGuidance(room.type, stage)}`,
+        `${change}${resumed}${without} (by ${actorLabel(actor)})${skipped}${reason}${left}${delivery}${outdated}\n\n${stageGuidance(room.type, stage)}`,
         { broadcast: true },
       );
       return { stage, previous, ...(warnings.length ? { warnings } : {}) };

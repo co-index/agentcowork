@@ -15,6 +15,7 @@ import {
   type Principal,
   type Room,
 } from '../domain/models.js';
+import { describeStaleRef, staleRefs } from './board-refs.js';
 import { redact, redactionWarning } from '../security/redact.js';
 import type { Access } from './access.js';
 import { checkContractBlocks } from './contract-check.js';
@@ -100,9 +101,16 @@ export class BoardService {
     }
     // Only a warning: the write already happened (design 8.8).
     const masked = redactionWarning(input.content, text);
+    const stale = staleRefs(await this.repo.listBoard(roomId), [input.key]);
     const warnings = [
       ...(input.key === CONTRACT_KEY ? checkContractBlocks(text) : []),
       ...(masked ? [masked] : []),
+      ...(stale.length
+        ? [
+            `Outdated citations: ${stale.map(describeStaleRef).join('; ')}. Cite sections by key ` +
+              '(e.g. "see contract §3") instead of by version, or update the version (design 6.2).',
+          ]
+        : []),
     ];
     const outcome: BoardUpdateResult = {
       key: input.key,

@@ -7,6 +7,7 @@ import type {
   PostResult,
   WaitResult,
 } from '@agentcowork/shared';
+import { flattenStrings, singleLineOr } from '../security/untrusted.js';
 import { AppError } from '../domain/errors.js';
 import {
   isNotice,
@@ -393,7 +394,7 @@ export class MessageService {
           content: text,
           mentions: normalizeMentions(input.mentions ?? []),
           replyToSeq: input.reply_to_seq ?? null,
-          evidence: input.evidence ?? [],
+          evidence: flattenStrings(input.evidence ?? []).filter((e) => e.path),
           ready: input.ready ?? false,
         },
         progress?.progress,
@@ -480,7 +481,7 @@ export class MessageService {
         senderType: 'human',
         participantId: null,
         userId: principal.userId,
-        senderName: input.name,
+        senderName: singleLineOr(input.name, 'Human'),
         senderRole: input.role ?? null,
         kind: input.kind,
         content: text,

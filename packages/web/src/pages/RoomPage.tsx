@@ -8,6 +8,7 @@ import { Board } from '../components/Board';
 import { Composer, NAME_KEY, stored } from '../components/Composer';
 import { Deliveries } from '../components/Deliveries';
 import { Members } from '../components/Members';
+import { Overview } from '../components/Overview';
 import { PendingQuestions } from '../components/PendingQuestions';
 import { RoomControls } from '../components/RoomControls';
 import { BackLink, Rail, SideSection, Tabs, type Tab } from '../components/RoomChrome';
@@ -312,6 +313,9 @@ export function RoomPage({ api, slug }: { api: Api; slug: string }) {
             }
           >
             <StageBar stages={detail.stages} current={room.stage} />
+          </SideSection>
+          <SideSection title="概览">
+            <Overview detail={detail} />
           </SideSection>
           <SideSection title={`成员 · ${detail.members.length}`}>
             <Members

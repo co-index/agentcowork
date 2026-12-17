@@ -9,7 +9,7 @@ import {
   type SearchResult,
 } from '@agentcowork/shared';
 import { AppError } from '../domain/errors.js';
-import type { Participant, RepoProfile, Room } from '../domain/models.js';
+import { humanName, type Participant, type RepoProfile, type Room } from '../domain/models.js';
 import { redact } from '../security/redact.js';
 import type { Clock, Repository } from './ports.js';
 
@@ -187,7 +187,7 @@ export class KnowledgeService {
     if (!repoName || repoName.length > 200) {
       throw new AppError('INVALID_ARGUMENT', 'Repository name must be 1-200 characters');
     }
-    const who = `${input.name?.trim() || 'Human'} (human)`;
+    const who = `${humanName(input.name)} (human)`;
     const result = await this.repo.writeRepoProfile(
       {
         repo: repoName,
