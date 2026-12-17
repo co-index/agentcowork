@@ -57,6 +57,27 @@ export function agentStats(workDir) {
           }
         }
       }
+      // Codex `exec --json`
+      if (e.type === 'item.completed' && e.item) {
+        const it = e.item;
+        if (it.type === 'agent_message') agySteps++;
+        if (it.type === 'mcp_tool_call' || it.type === 'command_execution') {
+          const tool = it.type === 'mcp_tool_call' ? (it.tool ?? 'mcp') : 'shell';
+          s.tools[tool] = (s.tools[tool] ?? 0) + 1;
+          const failed =
+            it.status === 'failed' || it.error || it.result?.isError || it.result?.is_error;
+          if (it.type === 'mcp_tool_call' && failed) {
+            const raw = JSON.stringify(it.error ?? it.result ?? '');
+            const code = ERROR_CODES.exec(raw)?.[0] ?? 'other';
+            s.errors[code] = (s.errors[code] ?? 0) + 1;
+          }
+        }
+      }
+      if (e.type === 'turn.completed') {
+        s.result = 'success';
+        s.turns = agySteps || null;
+      }
+      if (e.type === 'turn.failed' || e.type === 'error') s.result = 'error';
       if (e.event === 'result' && e.result) {
         s.result = e.result.status?.toLowerCase() ?? null;
         s.turns = agySteps || e.result.num_turns || null;

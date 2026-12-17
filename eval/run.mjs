@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Runs one evaluation scenario end to end. See eval/README.md.
 //
-//   node eval/run.mjs <scenario> [--runner claude|agy] [--model opus] [--effort max] [--out /tmp/acw-eval] [--skip-judge]
-//   node eval/run.mjs --judge-only <run-dir> [--judge-runner claude|agy] [--judge-model ...]
+//   node eval/run.mjs <scenario> [--runner claude|codex|agy] [--model opus] [--effort max] [--out /tmp/acw-eval] [--skip-judge]
+//   node eval/run.mjs --judge-only <run-dir> [--judge-runner claude|codex|agy] [--judge-model ...]
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,11 +35,13 @@ const { values: opts, positionals } = parseArgs({
 
 const runner = opts.runner;
 const judgeRunner = opts['judge-runner'] ?? runner;
-const agentModel = opts.model ?? (runner === 'agy' ? 'gemini-4-carbon-medium' : 'opus');
-const agentEffort = opts.effort ?? (runner === 'agy' ? undefined : 'max');
-const judgeModel =
-  opts['judge-model'] ?? (judgeRunner === 'agy' ? 'gemini-4-carbon-medium' : 'opus');
-const judgeEffort = opts['judge-effort'] ?? (judgeRunner === 'agy' ? undefined : 'max');
+// Codex uses the model from the user's ~/.codex/config.toml unless --model is given.
+const DEFAULT_MODEL = { claude: 'opus', agy: 'gemini-4-carbon-medium', codex: undefined };
+const DEFAULT_EFFORT = { claude: 'max', agy: undefined, codex: 'high' };
+const agentModel = opts.model ?? DEFAULT_MODEL[runner];
+const agentEffort = opts.effort ?? DEFAULT_EFFORT[runner];
+const judgeModel = opts['judge-model'] ?? DEFAULT_MODEL[judgeRunner];
+const judgeEffort = opts['judge-effort'] ?? DEFAULT_EFFORT[judgeRunner];
 
 async function main() {
   if (opts['judge-only']) return judgeOnly(resolve(opts['judge-only']));
@@ -62,14 +64,14 @@ async function main() {
   const meta = {
     scenario: id,
     runner,
-    model: agentModel,
+    model: agentModel ?? `${runner} default`,
     effort: agentEffort,
     judgeRunner,
     judgeModel,
     started: new Date().toISOString(),
   };
   writeFileSync(join(workDir, 'meta.json'), JSON.stringify(meta, null, 2));
-  log(`run ${id} (${runner}:${agentModel}) in ${workDir}`);
+  log(`run ${id} (${runner}:${meta.model}) in ${workDir}`);
 
   const repos = buildRepos(scenarioDir, workDir, join(ROOT, 'skill/agentcowork'));
   const hub = await startHub(ROOT, workDir);

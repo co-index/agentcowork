@@ -1,6 +1,7 @@
-// Launches headless coding agents (Claude Code `claude` or Antigravity `agy`) for an evaluation run.
+// Launches headless coding agents (Claude Code `claude`, Codex `codex` or Antigravity `agy`) for an evaluation run.
 import { spawn } from 'node:child_process';
-import { openSync, writeFileSync } from 'node:fs';
+import { existsSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 /** Read-only tools plus the room: Claude Code agents investigate but never change the mock repos. */
@@ -50,9 +51,45 @@ export function cleanEnv() {
   return env;
 }
 
+/** MCP servers from the user's Codex config, so a run can switch them all off. */
+function codexUserMcpServers() {
+  const file = join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'config.toml');
+  if (!existsSync(file)) return [];
+  const names = new Set();
+  for (const m of readFileSync(file, 'utf8').matchAll(/^\[mcp_servers\.("?)([^"\].]+)\1\]/gm)) {
+    names.add(m[2]);
+  }
+  names.delete('agentcowork');
+  return [...names];
+}
+
+/**
+ * Codex flags: read-only sandbox, no approvals, only the isolated Hub as MCP server.
+ * `tool_timeout_sec` must exceed the Hub's msg_wait cap (240s).
+ */
+export function codexArgs({ url, token, model, effort }) {
+  const c = (kv) => ['-c', kv];
+  return [
+    'exec',
+    '--json',
+    '--ephemeral',
+    '--skip-git-repo-check',
+    '-s',
+    'read-only',
+    ...c('approval_policy="never"'),
+    ...codexUserMcpServers().flatMap((name) => c(`mcp_servers.${name}.enabled=false`)),
+    ...c(`mcp_servers.agentcowork.url="${url}"`),
+    ...c(`mcp_servers.agentcowork.http_headers={ Authorization = "Bearer ${token}" }`),
+    ...c('mcp_servers.agentcowork.default_tools_approval_mode="approve"'),
+    ...c('mcp_servers.agentcowork.tool_timeout_sec=300'),
+    ...(model ? ['--model', model] : []),
+    ...(effort ? c(`model_reasoning_effort="${effort}"`) : []),
+  ];
+}
+
 /**
  * Starts one agent in its repo, logging stream-json to `<logName>.jsonl`.
- * Supports `runner`: `'claude'` (default) or `'agy'`.
+ * Supports `runner`: `'claude'` (default), `'codex'` or `'agy'`.
  */
 export function launchAgent({
   runner = 'claude',
@@ -69,7 +106,12 @@ export function launchAgent({
   const cwd = join(workDir, 'repos', repo);
   let bin;
   let args;
-  if (runner === 'agy') {
+  if (runner === 'codex') {
+    bin = 'codex';
+    const hub = JSON.parse(readFileSync(mcpConfig, 'utf8')).mcpServers.agentcowork;
+    const token = hub.headers.Authorization.replace(/^Bearer /, '');
+    args = [...codexArgs({ url: hub.url, token, model, effort }), prompt];
+  } else if (runner === 'agy') {
     bin = 'agy';
     const readonlyPrompt = `${prompt}\n\n注意：房间讨论期间只做只读代码调研（读文件、搜索、git log）和调用 agentcowork 房间工具，不要修改、创建或删除本仓库中的任何文件。`;
     args = [
@@ -166,8 +208,40 @@ export function askAgy(prompt, { model, effort, cwd }) {
   });
 }
 
+/** One-shot `codex exec` judge call with the prompt on stdin and no MCP servers. */
+export function askCodex(prompt, { model, effort, cwd }) {
+  return new Promise((resolve, reject) => {
+    const outFile = join(cwd, 'judge-last-message.txt');
+    const args = [
+      'exec',
+      '--ephemeral',
+      '--skip-git-repo-check',
+      '-s',
+      'read-only',
+      '-c',
+      'approval_policy="never"',
+      ...codexUserMcpServers().flatMap((name) => ['-c', `mcp_servers.${name}.enabled=false`]),
+      '-o',
+      outFile,
+      ...(model ? ['--model', model] : []),
+      ...(effort ? ['-c', `model_reasoning_effort="${effort}"`] : []),
+      '-',
+    ];
+    const child = spawn('codex', args, { cwd, env: cleanEnv(), stdio: ['pipe', 'ignore', 'pipe'] });
+    let stderr = '';
+    child.stderr.on('data', (d) => (stderr += d));
+    child.on('exit', (code) => {
+      if (code !== 0 || !existsSync(outFile)) {
+        return reject(new Error(`codex judge exited ${code}: ${stderr.slice(-500)}`));
+      }
+      resolve({ text: readFileSync(outFile, 'utf8'), cost: null });
+    });
+    child.stdin.end(prompt);
+  });
+}
+
 export function askJudge(prompt, { runner = 'claude', model, effort, cwd }) {
-  return runner === 'agy'
-    ? askAgy(prompt, { model, effort, cwd })
-    : askClaude(prompt, { model, effort, cwd });
+  if (runner === 'agy') return askAgy(prompt, { model, effort, cwd });
+  if (runner === 'codex') return askCodex(prompt, { model, effort, cwd });
+  return askClaude(prompt, { model, effort, cwd });
 }
