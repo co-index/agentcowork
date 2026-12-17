@@ -112,7 +112,7 @@ describe('presence and reconnect', () => {
         since_seq: guest.sync.current_seq,
       });
       expect(again.resumed?.hint).toMatch(new RegExp(`mentioned in seq ${asked.seq}`));
-      expect(again.recent_messages.at(-1)?.content).toMatch(/frontend·bob reconnected/);
+      expect(again.recent_messages.at(-1)?.content).toMatch(/frontend·admin-web reconnected/);
       expect(await status(guest.participant_id)).toBe('online');
 
       // The resumed participant posts normally with the new sync.
@@ -193,7 +193,7 @@ describe('presence and reconnect', () => {
       });
       expect(back.participant_id).toBe(guest.participant_id);
       expect((await s.repo.findParticipant(guest.participant_id))?.status).toBe('online');
-      expect(back.recent_messages.at(-1)?.content).toMatch(/frontend·bob rejoined/);
+      expect(back.recent_messages.at(-1)?.content).toMatch(/frontend·admin-web rejoined/);
     });
 
     it('points to msg_list when more was missed than recent_messages holds', async () => {
@@ -229,10 +229,10 @@ describe('presence and reconnect', () => {
         timeout_seconds: 1,
       });
       res = await post(s, alice, host, fresh.sync, 'still there?', { mentions: ['frontend'] });
-      expect(res.notice).toMatch(/frontend·bob is offline \(last seen 12 min ago\)/);
+      expect(res.notice).toMatch(/"frontend·admin-web" is offline \(last seen 12 min ago\)/);
 
       res = await post(s, alice, host, res.sync, 'design?', { mentions: ['ui'] });
-      expect(res.notice).toMatch(/nobody with role or id "ui"/);
+      expect(res.notice).toMatch(/No agent for "ui" is in the room/);
 
       res = await post(s, alice, host, res.sync, 'all', { mentions: ['@all'] });
       expect(res.notice).toBeUndefined();

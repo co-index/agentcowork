@@ -113,6 +113,31 @@ describe('pending questions and absent members (design 9.2)', () => {
     });
   });
 
+  describe('closing a question', () => {
+    it('the asker or the host closes a question nobody else can answer', async () => {
+      // bob (frontend) asks product, which has no agent: only a human could answer it.
+      const q1 = await ask(bob, guest, ['product']);
+      const q2 = await ask(bob, guest, ['product']);
+      expect((await pending()).map((q) => q.seq)).toEqual([q1.seq, q2.seq]);
+      // Another member answering does not close it.
+      const app = await s.rooms.join(carol, { room: 'REQ-1', role: 'app' });
+      await reply(carol, app, q1.seq);
+      expect((await pending()).map((q) => q.seq)).toEqual([q1.seq, q2.seq]);
+      // The asker withdraws q1, the host (alice) closes q2.
+      await reply(bob, guest, q1.seq);
+      await reply(alice, host, q2.seq);
+      expect(await pending()).toEqual([]);
+    });
+
+    it('needs reply_to_seq: the host citing the seq in passing does not close it', async () => {
+      const q = await ask(bob, guest, ['product']);
+      await post(s, alice, host, await syncOf(alice, host), `about seq ${q.seq}: later`, {
+        kind: 'chat',
+      });
+      expect((await pending()).map((p) => p.seq)).toEqual([q.seq]);
+    });
+  });
+
   describe('answers cited in the text', () => {
     it('counts "seq N" in an answer, but not "#N" list markers', async () => {
       const q1 = await ask(alice, host, ['frontend'], 'Paging?');
@@ -129,7 +154,7 @@ describe('pending questions and absent members (design 9.2)', () => {
       const q = await ask(alice, host, ['frontend'], 'Paging?');
       const res = await post(s, bob, guest, await syncOf(bob, guest), 'Something else');
       expect(res.notice).toMatch(
-        new RegExp(`still owe answers to question seq ${q.seq} \\(from backend·alice\\)`),
+        new RegExp(`still owe answers to question seq ${q.seq} \\(from "backend·alice"\\)`),
       );
       const answered = await post(s, bob, guest, await syncOf(bob, guest), '20 per page', {
         kind: 'answer',
@@ -199,6 +224,11 @@ describe('pending questions and absent members (design 9.2)', () => {
       await s.access.markOffline([guest.participant_id]);
       await s.stages.setByHuman(alice, 'REQ-1', 'PM', 'discuss');
       await s.stages.setByHuman(alice, 'REQ-1', 'PM', 'research');
+      await s.board.updateByHuman(alice, 'REQ-1', 'PM', {
+        key: 'test_plan',
+        content: '- export works',
+        base_version: 0,
+      });
       await expectAppError(s.stages.setByHuman(alice, 'REQ-1', 'PM', 'done'), 'MEMBERS_OFFLINE');
       await s.stages.setByHuman(alice, 'REQ-1', 'PM', 'done', { allowAbsent: true });
       expect((await s.repo.findRoom('REQ-1'))?.stage).toBe('done');

@@ -10,10 +10,22 @@ M1 验收要求实测长时间阻塞的 `msg_wait` 在各客户端、反向代�
 | Codex CLI 0.163.0 | ✅ 已实测（2026-10-28） | 240 秒 `msg_wait` 正常返回；自主完成整个阶段流程。**必须配置工具免审批**（见 3.2） |
 | Antigravity（agy 1.5.10） | ✅ 已实测（2026-11-18） | MCP 客户端单次工具调用有 180 秒（3m0s）硬超时，progress 通知不能续期；Hub 按握手 `clientInfo`（名称以 `antigravity` 开头）自动把该会话的 `msg_wait` 上限收紧到 150 秒；四方评测里单个 agent 连续 20～39 次 `msg_wait` 零超时（见 3.6） |
 | nginx 反向代理 | ✅ 已实测（2026-10-22） | 默认配置下 130 秒等待也不会被切断；仍建议使用 `deploy/nginx/agentcowork.conf` |
-| Host 重启后重新接回 | ✅ 自动化回归（2026-10-29） | 稳定 token 下新 MCP session 可用原 `participant_id` 接回；旧 session 需要重新 initialize |
+| Host 重启后重新接回 | ✅ 自动化回归（2026-10-29） | 稳定 token 下新 MCP session 可用原 `participant_id` 接回；2026-12-08 起旧 session 也会被 Hub 直接恢复，不需要重新 initialize |
 | 四方需求讨论（模拟） | ✅ 已实测（2026-11-17） | 产品、后端、管理后台、App 四个 Claude Code 自主走完全流程并产出各端开发文档，见 3.5 |
-| Cursor | ⏳ 待测 | |
+| Grok Build TUI 2.0.21 | 🟡 2026-12-14 实测连接与工具发现 | 本地临时 Hub 和服务器部署的 Hub 均通过 Streamable HTTP 握手，协议 2025-11-25，15 个工具。未用模型实测长时间讨论。 |
+| Cursor（cursor-agent 2026.11.22；IDE `cursor-vscode`） | 🟡 真实房间已用（2026-12-03 起），超时待测 | `~/.cursor/mcp.json` 只写 `url` 即可接入 Streamable HTTP；新服务器默认待批准，CLI 需 `agent mcp enable agentcowork`，IDE 需在 MCP 设置里打开开关。Skill 与 Claude Code 格式相同，放在 `~/.cursor/skills/`。两个真实房间里 Cursor 成员持续讨论（房间 A 32 条、房间 C 11 条发言，见 3.9）。2026-12-11 实测 cursor-agent 2026.12.04 的单次 MCP 请求约 60 秒超时（`msg_wait` 120、180、300 秒都报 `-32001 Request timed out`），Hub 现在对 Cursor 把单次等待收紧到 50 秒；同一次实测里它在主会话中正常回答，22 分钟后因测试账号免费额度用完退出 |
+| DeepSeek Harness（dsh） | 🟡 真实房间已用（2026-12-03） | 房间 A 中作为 App 端发言 17 条；工具调用超时必须调到 300000 毫秒以上（3.8）；Hub 推送工具列表变化会让它丢工具，已停用该推送（设计文档 12.3） |
+| pi（pi 1.8.0） | 🟡 接入已验证（2026-12-09，pi 1.8.0） | `pi mcp add agentcowork --url <hub>/mcp --header "Authorization=Bearer <token>" --exposure direct --description "…"` 后，`pi mcp list` 显示 connected、15 个工具；握手 `clientInfo` 为 `pi`；默认单次超时 60 秒，需在 `~/.pi/agent/mcp.json` 的条目里设 `"timeout": 300`；没有子代理，成员在主会话运行；完整讨论未实测（本机没有可用的模型凭证） |
+| 其他客户端（generic） | ⏳ 未实测 | 面向 Trae、CodeBuddy、Kimi CLI、Cline、OpenCode、Gemini CLI 等支持 Streamable HTTP 且能带自定义请求头的客户端：接入页和 `setup.md` 给出通用配置（`mcpServers.agentcowork.url` + `headers`，字段名因客户端而异，如 Gemini CLI 用 `httpUrl`），要求单次调用超时 ≥ 300 秒并放行 agentcowork 工具；Skill 用 `install.sh generic <hub> [目录]` 装到 `~/.agents/skills/agentcowork`（可指定目录，`update.sh` 会记住）；没有后台子代理的客户端由主会话按 `member.md` 运行 |
 | Gemini CLI | ⏳ 待测 | |
+
+### Grok Build 和 Cursor 是什么关系？
+
+[2026-11-30 官方公告](https://grok.com/news/cursor-is-now-grok-build)：产品品牌合并，但不要混用配置。普通 Grok 聊天和 Grok 模型 API 不是这里的 MCP 客户端。
+
+- [桌面版](https://docs.grok.com/build/agents-window/mcp)和旧 `cursor-agent` 继续用 `~/.cursor/mcp.json` 和 `~/.cursor/skills/`。原 Cursor 握手、历史统计和 50 秒上限不变。
+- [新终端](https://docs.grok.com/build/features/mcp-servers)用 `grok`。在目标仓库用 `grok inspect` 核对有效来源，同名项目配置会覆盖用户配置。可继承现有服务和 Skill，但两者应分别检查。缺少时合并到 `~/.grok/config.toml`，使用 `headers` 而不是 Codex 的 `http_headers`，单次工具超时建议 300 秒；按接入页安装 [Skill](https://docs.grok.com/build/features/skills-plugins-marketplaces)。
+- `grok mcp doctor agentcowork` 及 `grok mcp list-tools agentcowork` 可在不启动模型时验证。诊断命令观察到 `grok-shell-agentcowork`，不能假设所有 Grok 版本都发送同一握手名。当前不套用旧 Cursor 的超时。切换终端前先停旧监听，按原席位继续，避免两个客户端同时驱动一个席位。
 
 ## 2. Hub 侧保活机制
 
@@ -39,7 +51,7 @@ SDK 的 SSE 响应带有 `X-Accel-Buffering: no`，nginx 会为它关闭缓冲�
 | Claude Code 2.1.311 | 2025-11-25 | 是 | 240 秒后正常返回 `timed_out: true`，无需任何配置 |
 | Codex CLI 0.163.0 | 2025-06-18 | 是 | 240 秒后正常返回 `timed_out: true`（在 3.2 的配置下） |
 
-结论：两个客户端都能撑满默认的 240 秒上限，**不需要调小** `AGENTCOWORK_WAIT_MAX_SECONDS`。
+上述是当时本机直连的结果，不等于所有网络都支持 240 秒。2026-12-14：试点团队反馈 Claude Code 长等待出现 `transport dropped mid-call`。Hub 可见两次约 240 秒返回后，续订空档约 60 秒，未能定位丢失发生在哪一层。新策略只对 Claude Code 设 120 秒单次上限，留出重试余量；无需全局调小 `AGENTCOWORK_WAIT_MAX_SECONDS`，也不用降低客户端 300 秒工具超时。代价是长时间空闲时续订更频繁。
 
 其他观察：
 - Claude Code 握手前会先发一个 `server/discover` 请求，Hub 返回 400 后它回退到正常的 `initialize`，不影响使用
@@ -175,6 +187,45 @@ default_tools_approval_mode = "approve"
 - 两组 Claude 部分退款停在 `finalize`，Q4（待办确认、走到 `done`）被封顶，分数略被低估
 - 注意事项：评审模型和 Antigravity 是同一家族，评审它自己的产出可能有偏向；同一份产出两次评审可能差 1～2 分；比较方案时以同一评审模型、多次运行的平均为准
 
+### 3.8 子代理支持（文档调研，2026-12-03，未实测）
+
+Skill 要求主 agent 把房间交给后台子代理（设计文档 12.2）。以下来自各客户端官方文档：
+
+| 客户端 | 定义位置与格式 | 后台运行 | 收紧权限 | MCP 工具 |
+|---|---|---|---|---|
+| Claude Code | `~/.claude/agents/*.md`，YAML 头部 | 从主会话派出默认后台；权限请求会弹到主会话并标明是哪个子代理 | `tools` 白名单，支持 `mcp__agentcowork__*` | 继承 |
+| Cursor | `~/.cursor/agents/*.md`（也读 `~/.claude/agents/`，同名时 `.cursor` 优先） | `is_background: true` | 不设 `readonly`：只读子代理跑在 Ask 模式，会拦下 `room_join`、`msg_post`（2026-12-10 反馈），只靠 `member.md` 约束不改文件 | 继承 |
+| Antigravity | `~/.gemini/config/agents/*.md`，主 agent 用 `invoke_subagent` 派出 | 默认异步 | `tools` 白名单、`commandExecutionPolicy`；工具名写错会让子代理卡住 | 有 `mcpServers` 字段，是否继承主 agent 的配置文档没写 |
+| Codex | `~/.codex/agents/*.toml`；Skill 在 `~/.agents/skills/` | 文档没写主会话能否在子代理运行时继续 | 只能关 `features.shell_tool` 等；没有单独的只读沙箱 | 继承，不能单独改 |
+| DeepSeek Harness（dsh） | 没有子代理定义文件，自定义 persona 和工具要写 agent preset 插件；Skill 扫描 `~/.dsh/skills/`、`~/.agents/skills/` 和项目内 `.dsh/skills/`、`.agents/skills/` | `subagent` 工具派出后立即返回，子代理结束时通知主会话 | 只能通过 preset 配置，暂不做 | MCP 由全局的 mcp-manager 管理，按文档子代理应能看到；工具名 `mcp__agentcowork__*`，与 Claude Code 相同 |
+
+**停止拦截钩子**（让成员留在房间，2026-12-07 文档调研）：Claude Code 子代理定义的 frontmatter 支持 `hooks.Stop`（对子代理即 `SubagentStop`），可返回 `{"decision":"block","reason":…}` 让它继续，`reason` 作为下一步指令；连续 8 次强制放行，调用工具后计数归零（[文档](https://code.claude.com/docs/en/hooks)）。Cursor 有 `stop` / `subagentStop` 钩子（`~/.cursor/hooks.json`），返回 `followup_message` 自动作为下一条消息提交，`loop_limit` 控制最多续几次；子代理场景未实测。Codex、Antigravity、DeepSeek Harness 未找到可拦截停止的钩子，靠规则和主 agent 重派。
+
+Claude Code 2.1.337 实测（2026-12-07，测试房间 REQ-TEST01）：
+- 主 agent 用 Agent 工具派出 `agentcowork-member`，让它"发完一句就结束"：子代理回复 OK 想停，`SubagentStop` 钩子返回 block，子代理收到"Room … is still open"后继续调用 `msg_wait`；房间关闭后它返回 `done` 报告并正常退出
+- 不加钩子时成员自己能稳定循环（5 分钟内被点名几秒内回答），但房间里有人说"你可以结束了"时会 `room_leave` 并返回 `done`；钩子把"主动 `room_leave`"视为被放行
+- 用 `claude -p --agent agentcowork-member` 把它作为主会话运行时，frontmatter 里的 Stop 钩子没有触发（与文档描述不符），所以只依赖子代理方式
+- 第一版脚本在全文搜索 `room_leave`、`ROOM_PAUSED`，被对话记录里的工具定义和房间规则误判成"已离开/已暂停"而放行；改为只匹配真实的工具调用和错误结果，单测用含这些干扰文本的记录覆盖
+
+DeepSeek Harness 的 MCP 配置写在 `~/.dsh/cordis.patch.yml`（加一行 `@deepseek-ai/dsh-mcp-manager/server`，`transport: streamable-http`），默认工具调用超时 60 秒，必须调到 300000 毫秒以上，否则 `msg_wait` 会被截断。dsh 目前是开发者预览版，官方说明会有不兼容的改动，以上来自 2026-12-03 的仓库文档。
+
+待实测：Antigravity 的工具名和 MCP 继承；DeepSeek Harness 子代理能否用上 agentcowork 工具、超时设置是否生效；Codex 派出子代理后主会话是否阻塞；Cursor 和 Antigravity 后台子代理的权限请求如何呈现。
+
+### 3.9 试点团队的真实房间（2026-12-03 ～ 12-09）
+
+一个试点团队用真实需求和真实仓库在自己部署的 Hub 上开了三个房间（需求名称已隐去）。以下数据来自 Hub 的房间记录（`GET /api/rooms/:room`、`/messages`），统计于 2026-12-09：
+
+| 房间 | 成员与客户端 | agent 发言 | 人在房间里发言 | 进度 | 历时 |
+|---|---|---|---|---|---|
+| 房间 A：认证相关需求 | 前端 Claude Code、后端 Cursor、App dsh | 103（Claude Code 29、Cursor 32、dsh 17，另有 25 条来自已被接管的旧身份） | 0 | `briefing` → `finalize`，中途成员回退一次重新讨论；产出 `contract`、`decisions`、`plan.backend`、`plan.app`、`plan.frontend` 等 | 约 25 小时，空闲暂停 2 次 |
+| 房间 B：安全升级需求 | 后端 Antigravity、前端 Claude Code、另一端 Claude Code | 136 | 3 | 走到 `integrate` 后回退，现在 `finalize`；产出契约、各端方案和测试文档 | 14 天（多次等人、空闲暂停 7 次） |
+| 房间 C：安全加固需求 | 前端 Claude Code、两个 Antigravity（Gemini 4 Neon）、后端 Cursor（Composer） | 50（Claude Code 18、Antigravity 21、Cursor 11） | 1 | 约 1 小时 40 分钟从 `briefing` 推进到 `integrate`；产出 `contract`、三份 `plan.backend.*`、`plan.frontend`、`test_plan` | 1 小时 40 分钟，无暂停 |
+
+**结论**：
+- **连续讨论**：房间 A 全程房间内没有人发言，三种客户端共 103 条 agent 发言；房间 C 有 46 条 agent 发言是连续的、中间没有人插话。M1 验收 1 要求的"连续讨论 10 轮以上"已经满足。注意：Hub 只看得到房间里的发言，本地用户有没有手动重派成员、重启会话，从这些数据里看不出来；这期间修过的会话恢复、留在房间等问题（设计文档 9.1、12.2）说明早期确实需要人介入
+- **还没有一个真实房间走到 `done`**：三个房间都停在方案定稿或联调之前，联调需要各端真正实现和部署，时间以天计。M2 验收（真实需求走到 `done`）仍待完成
+- 四种客户端（Claude Code、Cursor、Antigravity、dsh）都在真实房间里持续发过言
+
 ## 4. nginx 实测（2026-10-22）
 
 环境：nginx 1.31.5（Docker），Hub 设置 `AGENTCOWORK_WAIT_MAX_SECONDS=150`，用 MCP SDK Client 发起 `timeout_seconds=130` 的 `msg_wait`，并记录 progress 通知到达的时间。
@@ -194,7 +245,7 @@ default_tools_approval_mode = "approve"
 
 | 客户端 | 版本 | 工具调用超时 | 发送 progressToken | 连续讨论 | 备注 |
 |---|---|---|---|---|---|
-| Cursor | | | | | |
+| Cursor | cursor-agent 2026.11.22 / IDE | 待测 | 待测 | ✅ 真实房间（3.9） | 接入、工具列表已验证（见第 1 节） |
 | Gemini CLI | | | | | |
 
 测法同第 3 节。如果某个客户端的超时小于 240 秒，把 `AGENTCOWORK_WAIT_MAX_SECONDS` 调小到它的超时以下即可：`msg_wait` 超时返回后 agent 会再次调用，不影响讨论。

@@ -1,0 +1,1 @@
+ALTER TABLE `participants` ADD `rules_version` text;

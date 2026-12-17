@@ -64,6 +64,14 @@ async function collectEvents(res: Response, count: number) {
 }
 
 describe('REST API', () => {
+  it('serves health checks without a token', async () => {
+    for (const path of ['/healthz', '/ping']) {
+      const res = await fetch(`${base}${path}`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ ok: true });
+    }
+  });
+
   it('requires a token', async () => {
     expect((await fetch(`${base}/api/rooms`)).status).toBe(401);
     // Tokens in URLs leak into logs; only the Authorization header is accepted.
@@ -132,6 +140,63 @@ describe('REST API', () => {
     expect(missing.status).toBe(404);
   });
 
+  it('marks questions only a human can answer and keeps the role a human speaks as', async () => {
+    const created = await json(
+      fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ title: 'Human wait', type: 'feature', role: 'product' }),
+      }),
+    );
+    const slug = created.room.slug as string;
+    const fe = await hub.services.rooms.join(alice, { room: slug, role: 'frontend' });
+    const asked = await hub.services.messages.post(alice, {
+      room: slug,
+      participant_id: fe.participant_id,
+      kind: 'question',
+      content: 'Do admins see the export button?',
+      mentions: ['product'],
+      expected_last_seq: fe.sync.current_seq,
+      reply_token: fe.sync.reply_token,
+    });
+    // The product seat is the creator's Web seat: a human, not an agent.
+    const detail = await json(fetch(`${base}/api/rooms/${slug}`, { headers }));
+    expect(detail.pending_questions).toEqual([
+      expect.objectContaining({
+        seq: asked.seq,
+        waiting_on: ['product'],
+        waiting_on_humans: ['product'],
+      }),
+    ]);
+
+    const replied = await fetch(`${base}/api/rooms/${slug}/messages`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        name: 'Pat',
+        role: 'product',
+        kind: 'answer',
+        content: 'Admins only',
+        reply_to_seq: asked.seq,
+      }),
+    });
+    expect(replied.status).toBe(201);
+    const after = await json(fetch(`${base}/api/rooms/${slug}`, { headers }));
+    expect(after.pending_questions).toEqual([]);
+    const { messages } = await json(
+      fetch(`${base}/api/rooms/${slug}/messages?after_seq=${asked.seq}`, { headers }),
+    );
+    expect(messages[0]).toEqual(
+      expect.objectContaining({ sender: 'Pat', sender_role: 'product', reply_to_seq: asked.seq }),
+    );
+    const badRole = await fetch(`${base}/api/rooms/${slug}/messages`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name: 'Pat', role: 'Product Owner!', content: 'x' }),
+    });
+    expect(badRole.status).toBe(400);
+  });
+
   it('shows pending questions and asks before advancing past offline members', async () => {
     const created = await json(
       fetch(`${base}/api/rooms`, {
@@ -159,7 +224,13 @@ describe('REST API', () => {
 
     const detail = await json(fetch(`${base}/api/rooms/${slug}`, { headers }));
     expect(detail.pending_questions).toEqual([
-      expect.objectContaining({ seq: asked.seq, sender: 'PM', waiting_on: ['frontend'] }),
+      // frontend's agent is only offline, so this waits for it, not for a human.
+      expect.objectContaining({
+        seq: asked.seq,
+        sender: 'PM',
+        waiting_on: ['frontend'],
+        waiting_on_humans: [],
+      }),
     ]);
     expect(typeof detail.members[0].last_seen_at).toBe('string');
 
@@ -242,6 +313,17 @@ describe('REST API', () => {
       'closed',
     );
 
+    const reopened = await fetch(`${base}/api/rooms/${slug}/reopen`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name: 'Alice' }),
+    });
+    expect(reopened.status).toBe(200);
+    expect(await json(reopened)).toEqual({ status: 'paused' });
+    expect((await json(fetch(`${base}/api/rooms/${slug}`, { headers }))).room.status).toBe(
+      'paused',
+    );
+
     const invalidBoard = await fetch(`${base}/api/rooms/REQ-7/board/invalid%20key`, {
       method: 'PUT',
       headers,
@@ -295,5 +377,14 @@ describe('REST API', () => {
     const deep = await fetch(`${base}/some/route`);
     expect(await deep.text()).toContain('AgentCowork');
     expect((await fetch(`${base}/api/nope`, { headers })).status).toBe(404);
+  });
+
+  it('does not answer file-like paths such as /install.sh with the web page', async () => {
+    // `curl -fsSL <hub>/install.sh | bash` must fail rather than run HTML.
+    const sh = await fetch(`${base}/install.sh`);
+    expect(sh.status).toBe(404);
+    expect(await sh.text()).toContain('/skill/install.sh');
+    expect((await fetch(`${base}/missing.js`)).status).toBe(404);
+    expect(await (await fetch(`${base}/rooms/REQ-7`)).text()).toContain('AgentCowork');
   });
 });

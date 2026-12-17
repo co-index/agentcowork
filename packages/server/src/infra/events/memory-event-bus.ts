@@ -1,3 +1,4 @@
+import { logEvent } from '../log.js';
 import type { EventBus, HubEvent } from '../../services/ports.js';
 
 /** In-process broadcast. Handlers run synchronously; a throwing handler does not affect others. */
@@ -8,8 +9,8 @@ export class MemoryEventBus implements EventBus {
     for (const handler of [...this.handlers]) {
       try {
         handler(event);
-      } catch (err) {
-        console.error('[event-bus] handler failed', err);
+      } catch {
+        logEvent('event_handler_failed', { type: event.type });
       }
     }
   }

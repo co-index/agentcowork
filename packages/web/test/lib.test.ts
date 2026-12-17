@@ -2,12 +2,22 @@ import type { MessageView } from '@agentcowork/shared';
 import { describe, expect, it } from 'vitest';
 import {
   absentConfirmText,
+  boardLabel,
+  clientLabel,
+  FEEDBACK_CATEGORY_LABELS,
+  FEEDBACK_STATUS_LABELS,
+  groupNotices,
+  memberDetails,
   mergeMessages,
   offlineFor,
   relativeTime,
+  replyRole,
   sortBoardKeys,
   stageProgress,
   targetLabel,
+  roomTypeName,
+  toolLabel,
+  toolName,
 } from '../src/lib/format';
 import { stripToken } from '../src/lib/api';
 import { SseParser } from '../src/lib/sse';
@@ -116,5 +126,148 @@ describe('stripToken', () => {
     expect(stripToken('#token=abc&/rooms/REQ-1')).toBe('#/rooms/REQ-1');
     expect(stripToken('#/rooms/REQ-1&token=abc')).toBe('#/rooms/REQ-1');
     expect(stripToken('#/rooms/REQ-1')).toBe('#/rooms/REQ-1');
+  });
+});
+
+describe('replyRole', () => {
+  it('answers as the role the question waits for', () => {
+    expect(replyRole('', ['product'])).toBe('product');
+    expect(replyRole('frontend', ['product', 'ui'])).toBe('product');
+  });
+  it('keeps the current role when it is addressed, or when no role is', () => {
+    expect(replyRole('ui', ['product', 'ui'])).toBe('ui');
+    expect(replyRole('qa', [])).toBe('qa');
+    expect(replyRole('qa', ['@all', 'p_abc123'])).toBe('qa');
+  });
+});
+
+describe('groupNotices', () => {
+  const msg = (seq: number, sender_type: 'agent' | 'system') => ({ seq, sender_type });
+
+  it('collapses runs of three or more system messages', () => {
+    const grouped = groupNotices([
+      msg(1, 'system'),
+      msg(2, 'agent'),
+      msg(3, 'system'),
+      msg(4, 'system'),
+      msg(5, 'system'),
+      msg(6, 'agent'),
+    ]);
+    expect(grouped).toEqual([
+      msg(1, 'system'),
+      msg(2, 'agent'),
+      [msg(3, 'system'), msg(4, 'system'), msg(5, 'system')],
+      msg(6, 'agent'),
+    ]);
+  });
+
+  it('keeps short runs and a trailing run', () => {
+    const grouped = groupNotices([
+      msg(1, 'agent'),
+      msg(2, 'system'),
+      msg(3, 'system'),
+      msg(4, 'agent'),
+      msg(5, 'system'),
+      msg(6, 'system'),
+      msg(7, 'system'),
+    ]);
+    expect(grouped).toEqual([
+      msg(1, 'agent'),
+      msg(2, 'system'),
+      msg(3, 'system'),
+      msg(4, 'agent'),
+      [msg(5, 'system'), msg(6, 'system'), msg(7, 'system')],
+    ]);
+  });
+});
+
+describe('boardLabel', () => {
+  it('names known sections in Chinese', () => {
+    expect(boardLabel('requirement')).toBe('需求');
+    expect(boardLabel('plan.app.shop-ios')).toBe('App 方案 · shop-ios');
+    expect(boardLabel('open_questions')).toBe('待确认问题');
+    expect(boardLabel('bug.root_cause')).toBe('根因');
+  });
+
+  it('prefixes per-role sections with the role', () => {
+    expect(boardLabel('context.backend')).toBe('后端现状');
+    expect(boardLabel('plan.app')).toBe('App 方案');
+    expect(boardLabel('context.kms')).toBe('kms 现状');
+  });
+
+  it('keeps unknown keys', () => {
+    expect(boardLabel('notes')).toBe('notes');
+    expect(boardLabel('misc.backend')).toBe('misc.backend');
+  });
+});
+
+describe('feedback labels', () => {
+  it('describes the client with optional versions', () => {
+    expect(clientLabel(null)).toBe('');
+    expect(clientLabel({ name: 'codex' })).toBe('codex');
+    expect(clientLabel({ name: 'codex', version: '1.2' })).toBe('codex 1.2');
+    expect(clientLabel({ name: 'codex', version: '1.2', skill_version: '0.4' })).toBe(
+      'codex 1.2 · skill 0.4',
+    );
+  });
+
+  it('has a Chinese label for every category and status', () => {
+    expect(Object.keys(FEEDBACK_CATEGORY_LABELS)).toEqual(['bug', 'ux', 'docs', 'feature']);
+    expect(FEEDBACK_STATUS_LABELS.wontfix).toBe('不处理');
+  });
+});
+
+describe('tool and model labels', () => {
+  it('keeps the full repository, branch, handshake version and model in sidebar tips', () => {
+    const name = 'web-client-'.repeat(12);
+    const model = 'long-model-'.repeat(8);
+    expect(
+      memberDetails({
+        repo: { name, branch: 'feature/summary' },
+        client: {
+          name: 'cursor',
+          version: 'old',
+          model,
+          mcp_client: { name: 'cursor', version: '2.0.10' },
+        },
+      }),
+    ).toBe(`仓库：${name}\n分支：feature/summary\n工具：Cursor 2.0.10\n模型：${model}`);
+  });
+
+  it('omits missing fields and distinguishes an unreported model', () => {
+    expect(memberDetails({ repo: { name: 'web' }, client: null })).toBe('仓库：web');
+    expect(memberDetails({ repo: null, client: { name: 'codex' } })).toBe(
+      '工具：Codex\n模型：未上报',
+    );
+  });
+
+  it('names tools and prefers the MCP handshake', () => {
+    expect(toolName('claude-code')).toBe('Claude Code');
+    expect(toolName('antigravity-client')).toBe('Antigravity');
+    expect(toolName('dsh')).toBe('DeepSeek Harness');
+    expect(toolName('pi')).toBe('pi');
+    for (const name of ['grok', 'grok-cli', 'Grok Build', 'grok-shell-agentcowork'])
+      expect(toolName(name)).toBe('Grok Build');
+    expect(toolName('grok-4')).toBe('grok-4');
+    expect(toolName('cursor-agent')).toBe('Cursor');
+    expect(toolName('pidgin')).toBe('pidgin');
+    expect(toolName('my-agent')).toBe('my-agent');
+    expect(
+      toolLabel({
+        name: 'claude-code',
+        model: 'claude-sonnet-4-5',
+        mcp_client: { name: 'claude-code', version: '2.1.339' },
+      }),
+    ).toBe('Claude Code 2.1.339 · claude-sonnet-4-5');
+    expect(toolLabel({ name: 'codex' })).toBe('Codex');
+    expect(toolLabel(null)).toBe('');
+  });
+});
+
+describe('room types', () => {
+  it('names the three room types', () => {
+    expect(roomTypeName('feature')).toBe('需求讨论');
+    expect(roomTypeName('bug')).toBe('Bug 排查');
+    expect(roomTypeName('discussion')).toBe('问题讨论');
   });
 });

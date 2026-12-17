@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { redact } from '../src/security/redact.js';
+import { redact, redactionWarning } from '../src/security/redact.js';
 import { fenceUntrusted, UNTRUSTED_NOTICE } from '../src/security/untrusted.js';
 
 describe('redact', () => {
@@ -85,6 +85,61 @@ describe('redact', () => {
     'see https://example.com/a@b and mail a@b.com',
   ])('does not mask code or ordinary numbers: %s', (text) => {
     expect(redact(text)).toEqual({ text, kinds: [] });
+  });
+
+  // Typical terms in an agreed API contract: enums, flags and header names, not secrets.
+  it.each([
+    '- response `data`: `{"request_id": "...", "token_kind": "confirm_action", "expires_at": 1}`',
+    'returns `data.confirm_action_token` (`token_kind="confirm_action"`).',
+    '- App login: `{"id_token": "<id_token>", "redirect_host": "<optional>"}`',
+    '- headers: global X-Feature-Supported: true（Web 端同样计划全局拦截器）',
+    'X-Feature-Supported: false',
+    'credential_type: hardware_key',
+    'password_policy: min8_upper_digit',
+  ])('does not mask API terms: %s', (text) => {
+    expect(redact(text)).toEqual({ text, kinds: [] });
+  });
+
+  it('still masks a secret that runs into Chinese text, and api keys', () => {
+    expect(redact('X-Auth-Token: 9f8e7d6c5b4a，然后重试').text).toBe(
+      'X-Auth-Token: [REDACTED:secret_value]，然后重试',
+    );
+    expect(redact('"api_key": "a1b2c3d4e5"').text).toBe('"api_key": "[REDACTED:secret_value]"');
+    expect(redact('client_secret=Zx81Kq0w').text).toBe('client_secret=[REDACTED:secret_value]');
+  });
+
+  // Test steps and file paths about a login form, which earlier rules masked by mistake.
+  it.each([
+    '1. Reset password: open the settings page and click save',
+    '- reset-password: src/forms/ResetPassword.tsx → next step',
+    'password_field: src/components/LoginForm.tsx',
+    'Password: 8-20 characters with at least one digit',
+    'password: hidden',
+    'DB_PASSWORD=/run/secrets/db',
+    '- token: ./config/token.example.json',
+  ])('does not mask test steps, field rules or file paths: %s', (text) => {
+    expect(redact(text)).toEqual({ text, kinds: [] });
+  });
+
+  it.each([
+    ['db_password: Pr0d-S3cret!', 'db_password: [REDACTED:secret_value]'],
+    ['password: hunter2xyz', 'password: [REDACTED:secret_value]'],
+    ['token: abcdefgh # prod', 'token: [REDACTED:secret_value] # prod'],
+    [
+      'password: Abc123!xyz for the test account',
+      'password: [REDACTED:secret_value] for the test account',
+    ],
+    ['api_key: 9f8e7d6c5b4a', 'api_key: [REDACTED:secret_value]'],
+  ])('still masks real credentials: %s', (input, expected) => {
+    expect(redact(input).text).toBe(expected);
+  });
+
+  it('names the changed lines without echoing the original value', () => {
+    const original = 'steps:\n1. open the page\npassword: Pr0d-S3cret!\nend';
+    const warning = redactionWarning(original, redact(original).text)!;
+    expect(warning).toContain('line 3 (secret_value)');
+    expect(warning).not.toContain('Pr0d-S3cret!');
+    expect(redactionWarning('nothing here', 'nothing here')).toBeUndefined();
   });
 
   it('is stable across repeated calls (global regex state)', () => {

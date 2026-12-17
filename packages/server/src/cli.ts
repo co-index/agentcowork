@@ -4,7 +4,8 @@ import { backupSqliteDatabase } from './infra/db/sqlite-repository.js';
 import { createHub } from './app.js';
 import { loadConfig } from './config.js';
 import { hostBanner } from './host-banner.js';
-import { BootstrapTokenAuth, HostTokenAuth } from './infra/auth/host-token-auth.js';
+import { BootstrapTokenAuth, HostTokenAuth, OpenAccessAuth } from './infra/auth/host-token-auth.js';
+import { OptionalTokenAuth } from './infra/auth/optional-auth.js';
 
 const USAGE = `Usage: agentcowork <command> [options]
 
@@ -17,7 +18,9 @@ Options (host/serve):
   --port <n>       Port to listen on (default 7420, env AGENTCOWORK_PORT)
   --bind <addr>    Address to bind (default 0.0.0.0, env AGENTCOWORK_BIND)
   --db <path>      SQLite file (default ~/.agentcowork/host.db, env AGENTCOWORK_DB)
-  --token <value>  Bearer token (env AGENTCOWORK_TOKEN; random for host, required for serve)
+  --token <value>  Bearer token (env AGENTCOWORK_TOKEN; random for host, required for serve
+                   unless AGENTCOWORK_AUTH=none turns auth off on a trusted network;
+                   AGENTCOWORK_AUTH=optional accepts a token or none while clients migrate)
   --output <path>  Backup destination (backup command only)
   -h, --help       Show this help
 `;
@@ -102,15 +105,31 @@ async function runServe(overrides: {
   token?: string;
 }) {
   const config = loadConfig('server', overrides);
-  if (!config.token) {
-    throw new Error('Server mode requires AGENTCOWORK_TOKEN or --token');
+  if (config.auth === 'token' && !config.token) {
+    throw new Error('Server mode requires AGENTCOWORK_TOKEN or --token (or AGENTCOWORK_AUTH=none)');
   }
-  const auth = new BootstrapTokenAuth(config.token);
+  if (config.auth === 'optional' && !config.token) {
+    throw new Error(
+      'AGENTCOWORK_AUTH=optional requires AGENTCOWORK_TOKEN: it is the token clients move to',
+    );
+  }
+  const auth =
+    config.auth === 'none'
+      ? new OpenAccessAuth()
+      : config.auth === 'optional'
+        ? new OptionalTokenAuth(new BootstrapTokenAuth(config.token!))
+        : new BootstrapTokenAuth(config.token!);
   const hub = createHub(config, auth);
   const port = await hub.listen();
+  const authLine =
+    config.auth === 'none'
+      ? '  Authentication: DISABLED (AGENTCOWORK_AUTH=none); anyone who can reach this server can use it\n'
+      : config.auth === 'optional'
+        ? '  Authentication: OPTIONAL (AGENTCOWORK_AUTH=optional); a token is accepted, none is still allowed\n'
+        : '  Authentication: shared bootstrap token (GitLab OAuth is not enabled yet)\n';
   process.stdout.write(
     `AgentCowork server is running\n  URL: http://127.0.0.1:${port}\n  Database: ${config.dbPath}\n` +
-      '  Authentication: shared bootstrap token (GitLab OAuth is not enabled yet)\n',
+      authLine,
   );
 
   await new Promise<void>((resolve) => {

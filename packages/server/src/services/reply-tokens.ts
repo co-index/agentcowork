@@ -3,6 +3,12 @@ import type { Participant, ReplyToken } from '../domain/models.js';
 import { randomToken, sha256 } from './ids.js';
 import type { Clock, Repository } from './ports.js';
 
+// A reply issued to a guardian cannot be used to post or delegate after the handback.
+function key(p: Participant, token: string): string {
+  const lease = p.listenerLease;
+  return sha256(lease ? `${lease.generation}:${lease.state}:${token}` : token);
+}
+
 export const REPLY_TOKEN_TTL_MS = 10 * 60 * 1000;
 
 /** Issues and redeems the single-use tokens that enforce strict sync (design 8.2). */
@@ -17,7 +23,7 @@ export class ReplyTokens {
     const token = `rt_${randomToken(20)}`;
     await this.repo.deleteExpiredReplyTokens(now);
     await this.repo.insertReplyToken({
-      tokenHash: sha256(token),
+      tokenHash: key(participant, token),
       participantId: participant.id,
       roomId: participant.roomId,
       issuedAtSeq: seenSeq,
@@ -32,7 +38,7 @@ export class ReplyTokens {
   /** Consumes the token; returns it only if it belongs to this participant and is unexpired. */
   async redeem(participant: Participant, token: string): Promise<ReplyToken | undefined> {
     const now = this.clock.now();
-    const row = await this.repo.consumeReplyToken(sha256(token), now);
+    const row = await this.repo.consumeReplyToken(key(participant, token), now);
     if (!row) return undefined;
     if (row.participantId !== participant.id || row.roomId !== participant.roomId) return undefined;
     if (row.expiresAt <= now) return undefined;

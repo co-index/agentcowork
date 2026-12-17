@@ -12,6 +12,7 @@ function msg(roomId: string, participantId: string, seq = 1): Message {
     participantId,
     userId: null,
     senderName: null,
+    senderRole: null,
     kind: 'chat',
     content: 'hi',
     mentions: [],

@@ -159,16 +159,14 @@ describe('review regressions', () => {
       return r;
     }
 
-    it('a member who used its quota can still post ready once, and is counted ready', async () => {
+    it('only ready=true counts as ready, however much a member posts', async () => {
       const { fe } = await inResearch();
       let sync = await syncOf(bob, fe);
-      for (let i = 0; i < 3; i++) sync = (await post(bob, fe, sync, `finding ${i}`)).sync;
-      // Quota used up: the member already counts as ready, without the host having to be.
+      for (let i = 0; i < 5; i++) sync = (await post(bob, fe, sync, `finding ${i}`)).sync;
+      expect((await contents()).some((c) => c.includes('are ready'))).toBe(false);
+      // The host is not waited for.
+      await post(bob, fe, sync, 'Nothing to add; ready.', { ready: true });
       expect((await contents()).at(-1)).toMatch(/All online participants are ready/);
-      // The announcement is new context, so read it first.
-      sync = await syncOf(bob, fe);
-      sync = (await post(bob, fe, sync, 'Nothing to add; ready.', { ready: true })).sync;
-      await expectAppError(post(bob, fe, sync, 'one more', { ready: true }), 'LIMIT_REACHED');
     });
 
     it('the host is not waited for; a member dropping out completes "all ready"', async () => {

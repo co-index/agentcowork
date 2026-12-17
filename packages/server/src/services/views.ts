@@ -1,5 +1,14 @@
-import type { MemberView, MessageView, RoomView } from '@agentcowork/shared';
-import type { Message, Participant, Room } from '../domain/models.js';
+import type {
+  ApprovalView,
+  ListenerView,
+  MemberActivity,
+  MemberView,
+  MessageView,
+  PresenceView,
+  RoomView,
+} from '@agentcowork/shared';
+import { toDevelopmentView } from '../domain/development.js';
+import { handleOf, type Message, type Participant, type Room } from '../domain/models.js';
 
 export function toMessageView(message: Message, names: Map<string, string>): MessageView {
   const sender =
@@ -13,6 +22,7 @@ export function toMessageView(message: Message, names: Map<string, string>): Mes
     sender_type: message.senderType,
     participant_id: message.participantId,
     sender,
+    sender_role: message.senderRole ?? null,
     kind: message.kind,
     content: message.content,
     mentions: message.mentions,
@@ -23,20 +33,51 @@ export function toMessageView(message: Message, names: Map<string, string>): Mes
   };
 }
 
-export function toMemberView(p: Participant): MemberView {
+export function toMemberView(
+  p: Participant,
+  activity?: MemberActivity,
+  presence?: PresenceView,
+  listener?: ListenerView,
+  approval?: ApprovalView,
+): MemberView {
   return {
     participant_id: p.id,
     role: p.role,
+    handle: handleOf(p),
     display_name: p.displayName,
+    owner: p.owner,
     status: p.status,
     repo: p.repo,
     client: p.client,
     last_seen_at: new Date(p.lastSeenAt).toISOString(),
+    ...(activity ? { activity } : {}),
+    ...(presence ? { presence } : {}),
+    ...(listener ? { listener } : {}),
+    ...(approval && { approval }),
+    ...(p.development ? { development: toDevelopmentView(p.development) } : {}),
   };
 }
 
-export function toMemberStatus(p: Participant) {
-  return { participant_id: p.id, role: p.role, display_name: p.displayName, status: p.status };
+export function toMemberStatus(
+  p: Participant,
+  activity?: MemberActivity,
+  presence?: PresenceView,
+  listener?: ListenerView,
+  approval?: ApprovalView,
+) {
+  return {
+    participant_id: p.id,
+    role: p.role,
+    handle: handleOf(p),
+    display_name: p.displayName,
+    status: p.status,
+    last_seen_at: new Date(p.lastSeenAt).toISOString(),
+    ...(activity ? { activity } : {}),
+    ...(presence ? { presence } : {}),
+    ...(listener ? { listener } : {}),
+    ...(approval && { approval }),
+    ...(p.development ? { development: toDevelopmentView(p.development) } : {}),
+  };
 }
 
 export function toRoomView(room: Room, members: Participant[]): RoomView {

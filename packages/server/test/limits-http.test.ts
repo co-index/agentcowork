@@ -50,14 +50,17 @@ describe('session cap', () => {
     const second = await connect();
     // Full: the idle `first` session is evicted to admit `third`.
     const third = await connect();
-    await expect(first.listTools()).rejects.toThrow();
     await third.listTools();
+    // `first` is not cut off: its next call resumes the session, evicting the now longest-idle
+    // `second` (design 9.1).
+    await first.listTools();
 
-    // Keep both remaining sessions busy with a long msg_wait, then try a new session.
+    // Keep both live sessions busy with a long msg_wait, then try a new session.
     const parse = (r: Awaited<ReturnType<Client['callTool']>>) =>
       JSON.parse((r.content as { text: string }[])[0]!.text);
+    const busyClients = [first, third];
     const joined: { participant_id: string }[] = [];
-    for (const c of [second, third]) {
+    for (const c of busyClients) {
       joined.push(
         parse(
           await c.callTool({ name: 'room_join', arguments: { room: 'REQ-L', role: 'frontend' } }),
@@ -68,7 +71,7 @@ describe('session cap', () => {
     const room = (await hub.services.repo.findRoom('REQ-L'))!;
     const seq = await hub.services.repo.currentSeq(room.id);
     const busy = Promise.all(
-      [second, third].map((c, i) =>
+      busyClients.map((c, i) =>
         c.callTool({
           name: 'msg_wait',
           arguments: {
@@ -82,6 +85,8 @@ describe('session cap', () => {
     );
     await new Promise((r) => setTimeout(r, 300));
     await expect(connect()).rejects.toThrow();
+    // Resuming the evicted session is refused the same way while every session is busy.
+    await expect(second.listTools()).rejects.toThrow();
     await busy;
     await Promise.all([first, second, third].map((c) => c.close().catch(() => undefined)));
   });

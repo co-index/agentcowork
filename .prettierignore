@@ -6,3 +6,5 @@ docs
 *.md
 eval/scenarios/*/repos
 eval/scenarios/*/commits
+
+.claude/worktrees/

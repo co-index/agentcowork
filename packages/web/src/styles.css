@@ -1,16 +1,214 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 
+/*
+ * Apple-style design tokens. Colors are semantic (label, fill, separator, …) and switch with the
+ * system appearance, so components never need `dark:` variants for them.
+ * Light values follow macOS / iOS system colors; dark values their dark-appearance counterparts.
+ */
 :root {
   color-scheme: light dark;
+
+  --c-canvas: #f5f5f7;
+  --c-surface: #ffffff;
+  --c-sidebar: #f0f0f2;
+  --c-elevated: #ffffff;
+  --c-chrome: rgb(255 255 255 / 0.72);
+
+  --c-label: #1d1d1f;
+  --c-label-2: #6e6e73;
+  --c-label-3: #8e8e93;
+  --c-label-4: #aeaeb2;
+
+  --c-separator: rgb(60 60 67 / 0.14);
+  --c-separator-strong: rgb(60 60 67 / 0.24);
+  --c-fill: rgb(120 120 128 / 0.12);
+  --c-fill-2: rgb(120 120 128 / 0.18);
+  --c-fill-3: rgb(120 120 128 / 0.26);
+
+  --c-accent: #0071e3;
+  --c-accent-hover: #0077ed;
+  --c-blue: #007aff;
+  --c-green: #248a3d;
+  --c-green-dot: #34c759;
+  --c-orange: #c93400;
+  --c-orange-dot: #ff9500;
+  --c-red: #d70015;
+  --c-red-dot: #ff3b30;
+  --c-yellow: #a05a00;
+  --c-purple: #8944ab;
+  --c-indigo: #3634a3;
+  --c-teal: #0071a4;
+  --c-pink: #d30f45;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+  --shadow-pop:
+    0 10px 38px -10px rgb(0 0 0 / 0.28), 0 10px 20px -15px rgb(0 0 0 / 0.18),
+    0 0 0 0.5px rgb(0 0 0 / 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --c-canvas: #000000;
+    --c-surface: #1c1c1e;
+    --c-sidebar: #161618;
+    --c-elevated: #2c2c2e;
+    --c-chrome: rgb(22 22 24 / 0.72);
+
+    --c-label: #f5f5f7;
+    --c-label-2: #a1a1a6;
+    --c-label-3: #8e8e93;
+    --c-label-4: #636366;
+
+    --c-separator: rgb(84 84 88 / 0.45);
+    --c-separator-strong: rgb(84 84 88 / 0.7);
+    --c-fill: rgb(120 120 128 / 0.24);
+    --c-fill-2: rgb(120 120 128 / 0.32);
+    --c-fill-3: rgb(120 120 128 / 0.4);
+
+    --c-accent: #0a84ff;
+    --c-accent-hover: #409cff;
+    --c-blue: #0a84ff;
+    --c-green: #30d158;
+    --c-green-dot: #30d158;
+    --c-orange: #ff9f0a;
+    --c-orange-dot: #ff9f0a;
+    --c-red: #ff453a;
+    --c-red-dot: #ff453a;
+    --c-yellow: #ffd60a;
+    --c-purple: #bf5af2;
+    --c-indigo: #5e5ce6;
+    --c-teal: #64d2ff;
+    --c-pink: #ff375f;
+
+    --shadow-card: 0 0 0 0.5px rgb(255 255 255 / 0.06);
+    --shadow-pop: 0 12px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 0.5px rgb(255 255 255 / 0.1);
+  }
+}
+
+@theme inline {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Helvetica Neue',
+    'Microsoft YaHei', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-sidebar: var(--c-sidebar);
+  --color-elevated: var(--c-elevated);
+  --color-chrome: var(--c-chrome);
+  --color-label: var(--c-label);
+  --color-label-2: var(--c-label-2);
+  --color-label-3: var(--c-label-3);
+  --color-label-4: var(--c-label-4);
+  --color-separator: var(--c-separator);
+  --color-separator-strong: var(--c-separator-strong);
+  --color-fill: var(--c-fill);
+  --color-fill-2: var(--c-fill-2);
+  --color-fill-3: var(--c-fill-3);
+  --color-accent: var(--c-accent);
+  --color-accent-hover: var(--c-accent-hover);
+  --color-blue: var(--c-blue);
+  --color-green: var(--c-green);
+  --color-green-dot: var(--c-green-dot);
+  --color-orange: var(--c-orange);
+  --color-orange-dot: var(--c-orange-dot);
+  --color-red: var(--c-red);
+  --color-red-dot: var(--c-red-dot);
+  --color-yellow: var(--c-yellow);
+  --color-purple: var(--c-purple);
+  --color-indigo: var(--c-indigo);
+  --color-teal: var(--c-teal);
+  --color-pink: var(--c-pink);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+
+  --animate-pop-in: pop-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  --animate-fade-in: fade-in 180ms ease-out;
+  --animate-menu-in: menu-in 140ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
 }
 
 body {
-  @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
-  font-family:
-    system-ui,
-    -apple-system,
-    'PingFang SC',
-    'Microsoft YaHei',
-    sans-serif;
+  /* 14px body: dense desktop UI, as in macOS apps. */
+  @apply bg-canvas font-sans text-sm text-label antialiased;
+  line-height: 1.45;
+  font-feature-settings: 'kern';
+}
+
+/* Large type wants negative tracking, small type a touch of positive (Apple UI typography). */
+.text-title {
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+.text-headline {
+  font-size: 1.125rem;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  font-weight: 600;
+}
+.text-caption {
+  font-size: 0.8125rem;
+  letter-spacing: 0.005em;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--c-accent) 28%, transparent);
+}
+
+/* Quiet overlay scrollbars on WebKit. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-fill-3) transparent;
+}
+
+/* In the base layer, so a component's own focus style (e.g. outline-none) wins over it. */
+@layer base {
+  :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--c-accent) 45%, transparent);
+    outline-offset: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --c-chrome: var(--c-surface);
+  }
 }

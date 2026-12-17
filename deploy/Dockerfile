@@ -5,6 +5,11 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 make g++ \
     && rm -rf /var/lib/apt/lists/*
 
+# Override when the build machine cannot reach the public npm registry (no trailing slash).
+# Covers both package installs and corepack's download of pnpm itself.
+ARG NPM_REGISTRY=https://registry.npmjs.org
+ENV NPM_CONFIG_REGISTRY=${NPM_REGISTRY} COREPACK_NPM_REGISTRY=${NPM_REGISTRY}
+
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json vitest.config.ts ./
 COPY packages/shared/package.json packages/shared/tsconfig.json packages/shared/tsconfig.build.json packages/shared/
@@ -22,7 +27,10 @@ RUN pnpm --filter @agentcowork/shared build && pnpm --filter @agentcowork/web bu
 
 FROM node:22-bookworm-slim AS runtime
 
+# Git commit shown by GET /api/version: docker build --build-arg AGENTCOWORK_COMMIT=$(git rev-parse --short HEAD)
+ARG AGENTCOWORK_COMMIT=
 ENV NODE_ENV=production
+ENV AGENTCOWORK_COMMIT=${AGENTCOWORK_COMMIT}
 ENV AGENTCOWORK_BIND=0.0.0.0
 ENV AGENTCOWORK_DB=/data/agentcowork.db
 WORKDIR /app
@@ -38,9 +46,13 @@ COPY --from=build /app/node_modules node_modules
 COPY --from=build /app/packages/shared/node_modules packages/shared/node_modules
 COPY --from=build /app/packages/server/node_modules packages/server/node_modules
 
-RUN mkdir -p /data && chown -R node:node /app /data
-USER node
+COPY deploy/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod 755 /usr/local/bin/docker-entrypoint.sh \
+    && mkdir -p /data && chown -R node:node /app /data
+# Starts as root only to fix the data directory's ownership, then runs as node
+# (see docker-entrypoint.sh). Platforms that force a non-root user skip that step.
 EXPOSE 7420
 VOLUME ["/data"]
 
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["node", "packages/server/dist/cli.js", "serve"]

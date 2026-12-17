@@ -1,0 +1,78 @@
+[
+  {
+    "tag": "0000_init",
+    "hash": "be4dde6b911f17c8bf4b24d447f102683aa2f626363f36585eab39f3b6777c34"
+  },
+  {
+    "tag": "0001_m2_board_stages",
+    "hash": "432e842aa9cd56e2942e3a1d63fba66b7538d9e5ca5f92e0e9fa49160c93e13d"
+  },
+  {
+    "tag": "0002_presence_last_seen_seq",
+    "hash": "84f41670accb43dea093422b796f7a4ac73938982871b210b1a49fad35dbcd32"
+  },
+  {
+    "tag": "0003_human_sender_role",
+    "hash": "fb23d3116e5ea64fc30f2fa7b2e3cd99d32b473d9c40d20d44df2541e608cfa3"
+  },
+  {
+    "tag": "0004_feedback",
+    "hash": "21f5d0de4f1dfe39c238266833f32de312b53b9ad7f0dadbd09aa3f7d8b24d2f"
+  },
+  {
+    "tag": "0005_board_based_on",
+    "hash": "3e83d49d9d21e69d8481fc1a9688ffaff023eb9fb6ddbae04aecf12a0d6abd60"
+  },
+  {
+    "tag": "0006_participant_handle",
+    "hash": "d5d60985049b600507745512e9edfe6a6de4612a9cd7c6af9e740dfcc2ff3613"
+  },
+  {
+    "tag": "0007_participant_rules_version",
+    "hash": "dce190d4a4ceef062c45d67aea5b775d17d6ab56670544576dd65ec95900b821"
+  },
+  {
+    "tag": "0008_participant_owner",
+    "hash": "33959f39acebdc1d3131d46c5591f89c2d7709d1b4bbf7346a5cd2e69ee82830"
+  },
+  {
+    "tag": "0009_deliveries",
+    "hash": "4e5d4a8993689d8ea6d3c3a998dab8b9e3e12440e9abd208d5e10c0383525418"
+  },
+  {
+    "tag": "0010_repo_profiles",
+    "hash": "77f3a54db4eb8091f0b0e379a5ddaf1214e4898e14ecad59256d7af1a19ad3aa"
+  },
+  {
+    "tag": "0011_auth_seen",
+    "hash": "b319bb28d3cc8517226483df97e51f56ba6c4c30d74499e74869ef41d8683219"
+  },
+  {
+    "tag": "0012_message_host",
+    "hash": "ef33df712fa8f3019e91c0a8c9afc84cc0d68b6ae2e85ad931ef12db17d8eee7"
+  },
+  {
+    "tag": "0013_participant_development",
+    "hash": "0340751969131070a69df82d242d1750d9b39cae6f2a6d15c9192127e6954824"
+  },
+  {
+    "tag": "0014_feedback_events",
+    "hash": "b398e6fd207b5f37182a961d6ddbb36331085b3f1bb5fc1a75354909a2a3be89"
+  },
+  {
+    "tag": "0015_listener_evidence",
+    "hash": "69b3e7889707a0908cfbb7455ddd48be0c28bf915815583f1e6f36a4c5edbfd9"
+  },
+  {
+    "tag": "0016_listener_lease",
+    "hash": "dac8a9ce97aade856eb4acd6c4f293ba554eb2487ce0f32294a55c6eb40e379c"
+  },
+  {
+    "tag": "0017_development_approval",
+    "hash": "3ac7fdb53bed7bfcfbca4cca0e3379a08d61e9b81d9487c2d2105832a99e21ad"
+  },
+  {
+    "tag": "0018_feedback_fixed_state",
+    "hash": "750a838520303e163a25c2dba02abaf398ea485eeca942606aa14b8af4c70d14"
+  }
+]

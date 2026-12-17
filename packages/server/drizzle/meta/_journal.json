@@ -22,6 +22,118 @@
       "when": 1792736434121,
       "tag": "0002_presence_last_seen_seq",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795664015966,
+      "tag": "0003_human_sender_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796271445224,
+      "tag": "0004_feedback",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796355892012,
+      "tag": "0005_board_based_on",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796375268075,
+      "tag": "0006_participant_handle",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796781605098,
+      "tag": "0007_participant_rules_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796801442452,
+      "tag": "0008_participant_owner",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796805226142,
+      "tag": "0009_deliveries",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796805784665,
+      "tag": "0010_repo_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796821597755,
+      "tag": "0011_auth_seen",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797217692246,
+      "tag": "0012_message_host",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797229950288,
+      "tag": "0013_participant_development",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1797233319605,
+      "tag": "0014_feedback_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1797237248826,
+      "tag": "0015_listener_evidence",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797305922075,
+      "tag": "0016_listener_lease",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797312521484,
+      "tag": "0017_development_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797319435667,
+      "tag": "0018_feedback_fixed_state",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1139 @@
+{
+  "tools": {
+    "board_get": {
+      "properties": ["keys", "room", "version"],
+      "required": ["room"]
+    },
+    "board_update": {
+      "properties": ["base_version", "content", "key", "participant_id", "room"],
+      "required": ["base_version", "content", "key", "participant_id", "room"]
+    },
+    "delivery_report": {
+      "properties": [
+        "branch",
+        "commit",
+        "contract_check",
+        "contract_version",
+        "deploy_env",
+        "differences",
+        "note",
+        "participant_id",
+        "pr_url",
+        "room",
+        "status"
+      ],
+      "required": ["branch", "commit", "contract_check", "participant_id", "room", "status"]
+    },
+    "feedback_submit": {
+      "properties": [
+        "category",
+        "client",
+        "data_affected",
+        "detail",
+        "error_code",
+        "incident_key",
+        "participant_id",
+        "recovered",
+        "room",
+        "title",
+        "tool"
+      ],
+      "required": ["category", "detail", "title"]
+    },
+    "host_transfer": {
+      "properties": ["participant_id", "reason", "room", "to"],
+      "required": ["participant_id", "room", "to"]
+    },
+    "knowledge_search": {
+      "properties": ["limit", "query", "repo"],
+      "required": []
+    },
+    "member_remove": {
+      "properties": ["participant_id", "reason", "room", "target"],
+      "required": ["participant_id", "reason", "room", "target"]
+    },
+    "msg_list": {
+      "properties": ["after_seq", "before_seq", "limit", "room"],
+      "required": ["room"]
+    },
+    "msg_post": {
+      "properties": [
+        "approval",
+        "approval_token",
+        "away",
+        "content",
+        "development",
+        "evidence",
+        "expected_last_seq",
+        "guard_token",
+        "kind",
+        "mentions",
+        "participant_id",
+        "ready",
+        "reply_to_seq",
+        "reply_token",
+        "room"
+      ],
+      "required": ["content", "expected_last_seq", "participant_id", "reply_token", "room"]
+    },
+    "msg_wait": {
+      "properties": [
+        "after_seq",
+        "guard_token",
+        "only_when_mentioned",
+        "participant_id",
+        "room",
+        "timeout_seconds"
+      ],
+      "required": ["after_seq", "participant_id", "room"]
+    },
+    "room_create": {
+      "properties": [
+        "client",
+        "display_name",
+        "owner",
+        "repo",
+        "requirement",
+        "role",
+        "slug",
+        "title",
+        "type"
+      ],
+      "required": ["role", "title"]
+    },
+    "room_join": {
+      "properties": [
+        "client",
+        "display_name",
+        "handoff",
+        "owner",
+        "participant_id",
+        "repo",
+        "role",
+        "room"
+      ],
+      "required": ["role", "room"]
+    },
+    "room_leave": {
+      "properties": ["next_host", "participant_id", "repo_profile", "room", "summary"],
+      "required": ["participant_id", "room"]
+    },
+    "room_list": {
+      "properties": ["status"],
+      "required": []
+    },
+    "stage_set": {
+      "properties": ["allow_absent", "participant_id", "reason", "room", "stage"],
+      "required": ["participant_id", "room", "stage"]
+    }
+  },
+  "schemas": {
+    "board_get": {
+      "keys": {
+        "type": ["array"],
+        "required": false
+      },
+      "keys[]": {
+        "type": ["string"],
+        "required": false
+      },
+      "room": {
+        "type": ["string"],
+        "required": true
+      },
+      "version": {
+        "type": ["integer"],
+        "required": false
+      }
+    },
+    "board_update": {
+      "base_version": {
+        "type": ["integer"],
+        "required": true
+      },
+      "content": {
+        "type": ["string"],
+        "required": true
+      },
+      "key": {
+        "type": ["string"],
+        "required": true
+      },
+      "participant_id": {
+        "type": ["string"],
+        "required": true
+      },
+      "room": {
+        "type": ["string"],
+        "required": true
+      }
+    },
+    "delivery_report": {
+      "branch": {
+        "type": ["string"],
+        "required": true
+      },
+      "commit": {
+        "type": ["string"],
+        "required": true
+      },
+      "contract_check": {
+        "type": ["string"],
+        "required": true,
+        "enum": ["differs", "matches", "not_applicable"]
+      },
+      "contract_version": {
+        "type": ["integer"],
+        "required": false
+      },
+      "deploy_env": {
+        "type": ["string"],
+        "required": false
+      },
+      "differences": {
+        "type": ["string"],
+        "required": false
+      },
+      "note": {
+        "type": ["string"],
+        "required": false
+      },
+      "participant_id": {
+        "type": ["string"],
+        "required": true
+      },
+      "pr_url": {
+        "type": ["string"],
+        "required": false
+      },
+      "room": {
+        "type": ["string"],
+        "required": true
+      },
+      "status": {
+        "type": ["string"],
+        "required": true,
+        "enum": ["deployed", "implemented"]
+      }
+    },
+    "feedback_submit": {
+      "category": {
+        "type": ["string"],
+        "required": true,
+        "enum": ["bug", "docs", "feature", "ux"]
+      },
+      "client": {
+        "type": ["object"],
+        "required": false
+      },
+      "client.mcp_client": {
+        "type": ["object"],
+        "required": false
+      },
+      "client.mcp_client.name": {
+        "type": ["string"],
+        "required": true
+      },
+      "client.mcp_client.version": {
+        "type": ["string"],
+        "required": false
+      },
+      "client.mode": {
+        "type": ["string"],
+        "required": false,
+        "enum": ["background", "foreground"]
+      },
+      "client.model": {
+        "type": ["string"],
+        "required": false
+      },
+      "client.name": {
+        "type": ["string"],
+        "required": true
+      },
+      "client.skill_version": {
+        "type": ["string"],
+        "required": false
+      },
+      "client.version": {
+        "type": ["string"],
+        "required": false
+      },
+      "data_affected": {
+        "type": ["boolean"],
+        "required": false
+      },
+      "detail": {
+        "type": ["string"],
+        "required": true
+      },
+      "error_code": {
+        "type": ["string"],
+        "required": false
+      },
+      "incident_key": {
+        "type": ["string"],
+        "required": false,
+        "enum": [
+          "discussion_stall",
+          "listener_idle",
+          "reconnect",
+          "seat_resume",
+          "sync_loop",
+          "tool_failure"
+        ]
+      },
+      "participant_id": {
+        "type": ["string"],
+        "required": false
+      },
+      "recovered": {
+        "type": ["boolean"],
+        "required": false
+      },
+      "room": {
+        "type": ["string"],
+        "required": false
+      },
+      "title": {
+        "type": ["string"],
+        "required": true
+      },
+      "tool": {
+        "type": ["string"],
+        "required": false
+      }
+    },
+    "host_transfer": {
+      "participant_id": {
+        "type": ["string"],
+        "required": true
+      },
+      "reason": {
+        "type": ["string"],
+        "required": false
+      },
+      "room": {
+        "type": ["string"],
+        "required": true
+      },
+      "to": {
+        "type": ["string"],
+        "required": true
+      }
+    },
+    "knowledge_search": {
+      "limit": {
+        "type": ["integer"],
+        "required": false
+      },
+      "query": {
+        "type": ["string"],
+        "required": false
+      },
+      "repo": {
+        "type": ["string"],
+        "required": false
+      }
+    },
+    "member_remove": {
+      "participant_id": {
+        "type": ["string"],
+        "required": true
+      },
+      "reason": {
+        "type": ["string"],
+        "required": true
+      },
+      "room": {
+        "type": ["string"],
+        "required": true
+      },
+      "target": {
+        "type": ["string"],
+        "required": true
+      }
+    },
+    "msg_list": {
+      "after_seq": {
+        "type": ["integer"],
+        "required": false
+      },
+      "before_seq": {
+        "type": ["integer"],
+        "required": false
+      },
+      "limit": {
+        "type": ["integer"],
+        "required": false
+      },
+      "room": {
+        "type": ["string"],
+        "required": true
+      }
+    },
+    "msg_post": {
+      "approval": {
+        "type": ["object"],
+        "required": false
+      },
+      "approval_token": {
+        "type": ["string"],
+        "required": false
+      },
+      "approval.action": {
+        "type": ["string"],
+        "required": true,
+        "enum": ["finish"]
+      },
+      "approval.contract_version": {
+        "type": ["integer"],
+        "required": true
+      },
+      "approval.plan_version": {
+        "type": ["integer"],
+        "required": true
+      },
+      "approval.token": {
+        "type": ["string"],
+        "required": true
+      },
+      "away": {
+        "type": ["object"],
+        "required": false
+      },
+      "away.reason": {
+        "type": ["string"],
+        "required": true,
+        "enum": ["waiting_for_user"]
+      },
+      "content": {
+        "type": ["string"],
+        "required": true
+      },
+      "development": {
+        "type": ["object"],
+        "required": false
+      },
+      "development.contract_version": {
+        "type": ["integer"],
+        "required": false
+      },
+      "development.status": {
+        "type": ["string"],
+        "required": true,
+        "enum": ["developing", "failed", "passed", "pending"]
+      },
+      "evidence": {
+        "type": ["array"],
+        "required": false
+      },
+      "evidence[]": {
+        "type": ["object"],
+        "required": false
+      },
+      "evidence[].commit": {
+        "type": ["string"],
+        "required": false
+      },
+      "evidence[].lines": {
+        "type": ["string"],
+        "required": false
+      },
+      "evidence[].path": {
+        "type": ["string"],
+        "required": true
+      },
+      "evidence[].repo": {
+        "type": ["string"],
+        "required": false
+      },
+      "expected_last_seq": {
+        "type": ["integer"],
+        "required": true
+      },
+      "guard_token": {
+        "type": ["string"],
+        "required": false
+      },
+      "kind": {
+        "type": ["string"],
+        "required": false,
+        "enum": ["answer", "chat", "decision", "objection", "proposal", "question", "report"]
+      },
+      "mentions": {
+        "type": ["array"],
+        "required": false
+      },
+      "mentions[]": {
+        "type": ["string"],
+        "required": false
+      },
+      "participant_id": {
+        "type": ["string"],
+        "required": true
+      },
+      "ready": {
+        "type": ["boolean"],
+        "required": false
+      },
+      "reply_to_seq": {
+        "type": ["integer"],
+        "required": false
+      },
+      "reply_token": {
+        "type": ["string"],
+        "required": true
+      },
+      "room": {
+        "type": ["string"],
+        "required": true
+      }
+    },
+    "msg_wait": {
+      "after_seq": {
+        "type": ["integer"],
+        "required": true
+      },
+      "guard_token": {
+        "type": ["string"],
+        "required": false
+      },
+      "only_when_mentioned": {
+        "type": ["boolean"],
+        "required": false
+      },
+      "participant_id": {
+        "type": ["string"],
+        "required": true
+      },
+      "room": {
+        "type": ["string"],
+        "required": true
+      },
+      "timeout_seconds": {
+        "type": ["integer"],
+        "required": false
+      }
+    },
+    "room_create": {
+      "client": {
+        "type": ["object"],
+        "required": false
+      },
+      "client.mcp_client": {
+        "type": ["object"],
+        "required": false
+      },
+      "client.mcp_client.name": {
+        "type": ["string"],
+        "required": true
+      },
+      "client.mcp_client.version": {
+        "type": ["string"],
+        "required": false
+      },
+      "client.mode": {
+        "type": ["string"],
+        "required": false,
+        "enum": ["background", "foreground"]
+      },
+      "client.model": {
+        "type": ["string"],
+        "required": false
+      },
+      "client.name": {
+        "type": ["string"],
+        "required": true
+      },
+      "client.skill_version": {
+        "type": ["string"],
+        "required": false
+      },
+      "client.version": {
+        "type": ["string"],
+        "required": false
+      },
+      "display_name": {
+        "type": ["string"],
+        "required": false
+      },
+      "owner": {
+        "type": ["string"],
+        "required": false
+      },
+      "repo": {
+        "type": ["object"],
+        "required": false
+      },
+      "repo.branch": {
+        "type": ["string"],
+        "required": false
+      },
+      "repo.head_commit": {
+        "type": ["string"],
+        "required": false
+      },
+      "repo.name": {
+        "type": ["string"],
+        "required": true
+      },
+      "repo.remote_url": {
+        "type": ["string"],
+        "required": false
+      },
+      "repo.worktree": {
+        "type": ["string"],
+        "required": false
+      },
+      "requirement": {
+        "type": ["string"],
+        "required": false
+      },
+      "role": {
+        "type": ["string"],
+        "required": true
+      },
+      "slug": {
+        "type": ["string"],
+        "required": false
+      },
+      "title": {
+        "type": ["string"],
+        "required": true
+      },
+      "type": {
+        "type": ["string"],
+        "required": false,
+        "enum": ["bug", "discussion", "feature"]
+      }
+    },
+    "room_join": {
+      "client": {
+        "type": ["object"],
+        "required": false
+      },
+      "client.mcp_client": {
+        "type": ["object"],
+        "required": false
+      },
+      "client.mcp_client.name": {
+        "type": ["string"],
+        "required": true
+      },
+      "client.mcp_client.version": {
+        "type": ["string"],
+        "required": false
+      },
+      "client.mode": {
+        "type": ["string"],
+        "required": false,
+        "enum": ["background", "foreground"]
+      },
+      "client.model": {
+        "type": ["string"],
+        "required": false
+      },
+      "client.name": {
+        "type": ["string"],
+        "required": true
+      },
+      "client.skill_version": {
+        "type": ["string"],
+        "required": false
+      },
+      "client.version": {
+        "type": ["string"],
+        "required": false
+      },
+      "display_name": {
+        "type": ["string"],
+        "required": false
+      },
+      "handoff": {
+        "type": ["object"],
+        "required": false
+      },
+      "handoff.action": {
+        "type": ["string"],
+        "required": true,
+        "enum": ["accept", "delegate", "reclaim", "status"]
+      },
+      "handoff.after_seq": {
+        "type": ["integer"],
+        "required": false
+      },
+      "handoff.approval_token": {
+        "type": ["string"],
+        "required": false
+      },
+      "handoff.token": {
+        "type": ["string"],
+        "required": false
+      },
+      "owner": {
+        "type": ["string"],
+        "required": false
+      },
+      "participant_id": {
+        "type": ["string"],
+        "required": false
+      },
+      "repo": {
+        "type": ["object"],
+        "required": false
+      },
+      "repo.branch": {
+        "type": ["string"],
+        "required": false
+      },
+      "repo.head_commit": {
+        "type": ["string"],
+        "required": false
+      },
+      "repo.name": {
+        "type": ["string"],
+        "required": true
+      },
+      "repo.remote_url": {
+        "type": ["string"],
+        "required": false
+      },
+      "repo.worktree": {
+        "type": ["string"],
+        "required": false
+      },
+      "role": {
+        "type": ["string"],
+        "required": true
+      },
+      "room": {
+        "type": ["string"],
+        "required": true
+      }
+    },
+    "room_leave": {
+      "next_host": {
+        "type": ["string"],
+        "required": false
+      },
+      "participant_id": {
+        "type": ["string"],
+        "required": true
+      },
+      "repo_profile": {
+        "type": ["string"],
+        "required": false
+      },
+      "room": {
+        "type": ["string"],
+        "required": true
+      },
+      "summary": {
+        "type": ["string"],
+        "required": false
+      }
+    },
+    "room_list": {
+      "status": {
+        "type": ["array"],
+        "required": false
+      },
+      "status[]": {
+        "type": ["string"],
+        "required": false,
+        "enum": ["archived", "closed", "open", "paused"]
+      }
+    },
+    "stage_set": {
+      "allow_absent": {
+        "type": ["boolean"],
+        "required": false
+      },
+      "participant_id": {
+        "type": ["string"],
+        "required": true
+      },
+      "reason": {
+        "type": ["string"],
+        "required": false
+      },
+      "room": {
+        "type": ["string"],
+        "required": true
+      },
+      "stage": {
+        "type": ["string"],
+        "required": true,
+        "enum": [
+          "align",
+          "briefing",
+          "discuss",
+          "done",
+          "finalize",
+          "fix",
+          "integrate",
+          "investigate",
+          "locate",
+          "propose",
+          "report",
+          "research",
+          "verify"
+        ]
+      }
+    }
+  },
+  "error_codes": [
+    "NOT_FOUND",
+    "FORBIDDEN",
+    "INVALID_ARGUMENT",
+    "ROOM_CLOSED",
+    "ROOM_PAUSED",
+    "LIMIT_REACHED",
+    "VERSION_CONFLICT",
+    "SLUG_TAKEN",
+    "NOT_A_PARTICIPANT",
+    "STALE_CONTEXT",
+    "TOKEN_INVALID",
+    "TOO_MANY",
+    "MEMBERS_OFFLINE",
+    "BOARD_INCOMPLETE",
+    "HUB_RESTARTING"
+  ],
+  "results": {
+    "board_get": [
+      "sections",
+      "sections.contract",
+      "sections.contract.based_on",
+      "sections.contract.based_on.branch",
+      "sections.contract.content",
+      "sections.contract.key",
+      "sections.contract.updated_at",
+      "sections.contract.updated_by",
+      "sections.contract.version",
+      "sections.requirement",
+      "sections.requirement.based_on",
+      "sections.requirement.based_on.branch",
+      "sections.requirement.content",
+      "sections.requirement.key",
+      "sections.requirement.updated_at",
+      "sections.requirement.updated_by",
+      "sections.requirement.version",
+      "untrusted_content_notice"
+    ],
+    "board_update": ["key", "version"],
+    "delivery_report": ["contract_version", "current_contract_version", "id"],
+    "feedback_submit": ["id"],
+    "host_transfer": ["host", "host.display_name", "host.participant_id", "previous"],
+    "knowledge_search": [
+      "hits",
+      "hits[].excerpt",
+      "hits[].key",
+      "hits[].room",
+      "hits[].room.slug",
+      "hits[].room.stage",
+      "hits[].room.status",
+      "hits[].room.title",
+      "hits[].room.type",
+      "hits[].seq",
+      "hits[].source",
+      "hits[].updated_at",
+      "profile",
+      "profile.content",
+      "profile.repo",
+      "profile.room",
+      "profile.updated_at",
+      "profile.updated_by",
+      "profile.version",
+      "untrusted_content_notice"
+    ],
+    "member_remove": ["ok"],
+    "msg_list": [
+      "has_more",
+      "messages",
+      "messages[].content",
+      "messages[].created_at",
+      "messages[].evidence",
+      "messages[].kind",
+      "messages[].mentions",
+      "messages[].participant_id",
+      "messages[].ready",
+      "messages[].reply_to_seq",
+      "messages[].sender",
+      "messages[].sender_role",
+      "messages[].sender_type",
+      "messages[].seq",
+      "untrusted_content_notice"
+    ],
+    "msg_post": [
+      "approval_token",
+      "next_action",
+      "next_action.do",
+      "next_action.why",
+      "seq",
+      "sync",
+      "sync.current_seq",
+      "sync.reply_token"
+    ],
+    "msg_wait": [
+      "feedback_check",
+      "has_more",
+      "hint",
+      "members_status",
+      "members_status[].activity",
+      "members_status[].approval",
+      "members_status[].approval.mode",
+      "members_status[].approval.started",
+      "members_status[].approval.state",
+      "members_status[].development",
+      "members_status[].development.contract_version",
+      "members_status[].development.status",
+      "members_status[].development.updated_at",
+      "members_status[].display_name",
+      "members_status[].handle",
+      "members_status[].last_seen_at",
+      "members_status[].listener",
+      "members_status[].listener.since",
+      "members_status[].listener.state",
+      "members_status[].participant_id",
+      "members_status[].presence",
+      "members_status[].presence.last_wait_at",
+      "members_status[].presence.overdue",
+      "members_status[].presence.since",
+      "members_status[].presence.state",
+      "members_status[].ready",
+      "members_status[].role",
+      "members_status[].status",
+      "messages",
+      "messages[].content",
+      "messages[].created_at",
+      "messages[].evidence",
+      "messages[].kind",
+      "messages[].mentions",
+      "messages[].participant_id",
+      "messages[].ready",
+      "messages[].reply_to_seq",
+      "messages[].sender",
+      "messages[].sender_role",
+      "messages[].sender_type",
+      "messages[].seq",
+      "next_action",
+      "next_action.do",
+      "next_action.why",
+      "room_status",
+      "server_time",
+      "skill_update",
+      "skill_update.hint",
+      "skill_update.latest",
+      "skill_update.yours",
+      "stage",
+      "sync",
+      "sync.current_seq",
+      "sync.reply_token",
+      "timed_out",
+      "untrusted_content_notice"
+    ],
+    "room_create": [
+      "board_summary",
+      "board_summary.requirement",
+      "board_summary.requirement.excerpt",
+      "board_summary.requirement.version",
+      "board_summary.topic",
+      "board_summary.topic.excerpt",
+      "board_summary.topic.version",
+      "feedback_check",
+      "handle",
+      "members",
+      "members[].activity",
+      "members[].client",
+      "members[].client.mcp_client",
+      "members[].client.mcp_client.name",
+      "members[].client.mcp_client.version",
+      "members[].client.model",
+      "members[].client.name",
+      "members[].client.skill_version",
+      "members[].display_name",
+      "members[].handle",
+      "members[].last_seen_at",
+      "members[].owner",
+      "members[].participant_id",
+      "members[].repo",
+      "members[].repo.branch",
+      "members[].repo.name",
+      "members[].role",
+      "members[].status",
+      "next_action",
+      "next_action.do",
+      "next_action.why",
+      "participant_id",
+      "recent_messages",
+      "recent_messages[].content",
+      "recent_messages[].created_at",
+      "recent_messages[].evidence",
+      "recent_messages[].kind",
+      "recent_messages[].mentions",
+      "recent_messages[].participant_id",
+      "recent_messages[].ready",
+      "recent_messages[].reply_to_seq",
+      "recent_messages[].sender",
+      "recent_messages[].sender_role",
+      "recent_messages[].sender_type",
+      "recent_messages[].seq",
+      "related_rooms",
+      "related_rooms[].last_message_at",
+      "related_rooms[].repos",
+      "related_rooms[].slug",
+      "related_rooms[].stage",
+      "related_rooms[].status",
+      "related_rooms[].title",
+      "related_rooms[].type",
+      "related_rooms_hint",
+      "repo_profiles",
+      "repo_profiles.compat-repo",
+      "repo_profiles.compat-repo.content",
+      "repo_profiles.compat-repo.repo",
+      "repo_profiles.compat-repo.room",
+      "repo_profiles.compat-repo.updated_at",
+      "repo_profiles.compat-repo.updated_by",
+      "repo_profiles.compat-repo.version",
+      "room",
+      "room.host",
+      "room.host.display_name",
+      "room.host.participant_id",
+      "room.id",
+      "room.slug",
+      "room.stage",
+      "room.status",
+      "room.title",
+      "room.type",
+      "rules",
+      "rules_version",
+      "skill_update",
+      "skill_update.hint",
+      "skill_update.latest",
+      "skill_update.yours",
+      "sync",
+      "sync.current_seq",
+      "sync.reply_token",
+      "untrusted_content_notice"
+    ],
+    "room_join": [
+      "board_summary",
+      "board_summary.contract",
+      "board_summary.contract.excerpt",
+      "board_summary.contract.version",
+      "board_summary.requirement",
+      "board_summary.requirement.excerpt",
+      "board_summary.requirement.version",
+      "board_summary.test_plan",
+      "board_summary.test_plan.excerpt",
+      "board_summary.test_plan.version",
+      "feedback_check",
+      "handle",
+      "handoff",
+      "handoff.approval_valid",
+      "handoff.generation",
+      "handoff.guard_token",
+      "handoff.listening",
+      "handoff.reclaim_token",
+      "handoff.since_seq",
+      "handoff.state",
+      "handoff.ticket",
+      "members",
+      "members[].activity",
+      "members[].approval",
+      "members[].approval.mode",
+      "members[].approval.started",
+      "members[].approval.state",
+      "members[].client",
+      "members[].client.mcp_client",
+      "members[].client.mcp_client.name",
+      "members[].client.mcp_client.version",
+      "members[].client.mode",
+      "members[].client.model",
+      "members[].client.name",
+      "members[].client.skill_version",
+      "members[].development",
+      "members[].development.contract_version",
+      "members[].development.status",
+      "members[].development.updated_at",
+      "members[].display_name",
+      "members[].handle",
+      "members[].last_seen_at",
+      "members[].listener",
+      "members[].listener.since",
+      "members[].listener.state",
+      "members[].owner",
+      "members[].participant_id",
+      "members[].presence",
+      "members[].presence.last_wait_at",
+      "members[].presence.overdue",
+      "members[].presence.since",
+      "members[].presence.state",
+      "members[].repo",
+      "members[].repo.branch",
+      "members[].repo.name",
+      "members[].role",
+      "members[].status",
+      "next_action",
+      "next_action.do",
+      "next_action.why",
+      "participant_id",
+      "recent_messages",
+      "recent_messages[].content",
+      "recent_messages[].created_at",
+      "recent_messages[].evidence",
+      "recent_messages[].kind",
+      "recent_messages[].mentions",
+      "recent_messages[].participant_id",
+      "recent_messages[].ready",
+      "recent_messages[].reply_to_seq",
+      "recent_messages[].sender",
+      "recent_messages[].sender_role",
+      "recent_messages[].sender_type",
+      "recent_messages[].seq",
+      "resumed",
+      "resumed.hint",
+      "resumed.mentioned_seqs",
+      "resumed.missed_count",
+      "resumed.since_seq",
+      "room",
+      "room.host",
+      "room.host.display_name",
+      "room.host.participant_id",
+      "room.id",
+      "room.slug",
+      "room.stage",
+      "room.status",
+      "room.title",
+      "room.type",
+      "rules",
+      "rules_version",
+      "skill_update",
+      "skill_update.hint",
+      "skill_update.latest",
+      "skill_update.yours",
+      "sync",
+      "sync.current_seq",
+      "sync.reply_token",
+      "untrusted_content_notice"
+    ],
+    "room_leave": ["ok", "repo_profile_version"],
+    "room_list": [
+      "rooms",
+      "rooms[].created_at",
+      "rooms[].host",
+      "rooms[].host.display_name",
+      "rooms[].host.participant_id",
+      "rooms[].id",
+      "rooms[].last_message_at",
+      "rooms[].member_count",
+      "rooms[].slug",
+      "rooms[].stage",
+      "rooms[].status",
+      "rooms[].title",
+      "rooms[].type"
+    ],
+    "stage_set": ["feedback_check", "previous", "stage"]
+  }
+}

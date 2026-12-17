@@ -10,7 +10,7 @@ export function randomToken(length: number): string {
   return out;
 }
 
-export function newId(prefix: 'r' | 'p' | 'm'): string {
+export function newId(prefix: 'r' | 'p' | 'm' | 'f' | 'd'): string {
   return `${prefix}_${randomToken(12)}`;
 }
 

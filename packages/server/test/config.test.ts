@@ -22,12 +22,39 @@ describe('host configuration', () => {
   });
 });
 
+describe('authentication mode', () => {
+  it('requires a token unless told otherwise', () => {
+    expect(loadConfig('server', {}, {}).auth).toBe('token');
+    expect(loadConfig('server', {}, { AGENTCOWORK_AUTH: 'token' }).auth).toBe('token');
+  });
+
+  it('turns auth off for the server only when asked explicitly', () => {
+    expect(loadConfig('server', {}, { AGENTCOWORK_AUTH: 'none' }).auth).toBe('none');
+  });
+
+  it('refuses to run a host without auth', () => {
+    expect(() => loadConfig('host', {}, { AGENTCOWORK_AUTH: 'none' })).toThrow(
+      'only supported by the serve command',
+    );
+  });
+
+  it('rejects unknown modes instead of silently falling back', () => {
+    expect(() => loadConfig('server', {}, { AGENTCOWORK_AUTH: 'off' })).toThrow(
+      'AGENTCOWORK_AUTH must be "token", "optional" or "none"',
+    );
+  });
+
+  it('token auth refuses requests without a token', async () => {
+    expect(await new HostTokenAuth('acw_host_x').authenticate(undefined)).toBeUndefined();
+  });
+});
+
 describe('offline threshold', () => {
-  it('defaults to 10 minutes, separate from the wait limit', () => {
+  it('defaults to 1 day, separate from the wait limit', () => {
     const config = loadConfig('host', {}, {});
-    expect(offlineAfterMs(config)).toBe(10 * 60_000);
+    expect(offlineAfterMs(config)).toBe(24 * 60 * 60_000);
     // Shortening waits for a client with a short tool timeout does not shorten it.
-    expect(offlineAfterMs({ ...config, waitMaxSeconds: 60 })).toBe(10 * 60_000);
+    expect(offlineAfterMs({ ...config, waitMaxSeconds: 60 })).toBe(24 * 60 * 60_000);
   });
 
   it('is never shorter than one full wait plus a minute', () => {

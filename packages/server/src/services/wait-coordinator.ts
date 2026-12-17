@@ -2,7 +2,8 @@ import { AppError } from '../domain/errors.js';
 import type { Message } from '../domain/models.js';
 import type { EventBus } from './ports.js';
 
-export type WaitOutcome = 'woken' | 'timeout' | 'aborted';
+/** `restart`: the hub is draining for a restart; the caller answers normally and tells the agent to call again. */
+export type WaitOutcome = 'woken' | 'timeout' | 'aborted' | 'restart';
 
 export interface WaitRequest {
   roomId: string;
@@ -40,6 +41,7 @@ export class WaitCoordinator {
 
   private readonly perWaiter = new Map<string, number>();
   private total = 0;
+  private restarting = false;
 
   constructor(
     bus: EventBus,
@@ -73,6 +75,7 @@ export class WaitCoordinator {
       );
     }
     this.count(req.waiterId, +1);
+    const restarting = this.restarting;
     let settle!: (outcome: WaitOutcome) => void;
     const promise = new Promise<WaitOutcome>((resolve) => {
       const startedAt = Date.now();
@@ -105,7 +108,8 @@ export class WaitCoordinator {
       let set = this.waiters.get(req.roomId);
       if (!set) this.waiters.set(req.roomId, (set = new Set()));
       set.add(waiter);
-      if (req.signal?.aborted) settle('aborted');
+      if (restarting) settle('restart');
+      else if (req.signal?.aborted) settle('aborted');
       else req.signal?.addEventListener('abort', onAbort, { once: true });
     });
     return { promise, cancel: () => settle('aborted') };
@@ -124,6 +128,15 @@ export class WaitCoordinator {
     const n = (this.perWaiter.get(waiterId) ?? 0) + delta;
     if (n > 0) this.perWaiter.set(waiterId, n);
     else this.perWaiter.delete(waiterId);
+  }
+
+  /**
+   * Settles every pending wait as `restart` and does the same for waits registered later, so
+   * their callers answer normally before the hub shuts down (design 9.3).
+   */
+  restart(): void {
+    this.restarting = true;
+    for (const set of [...this.waiters.values()]) for (const w of [...set]) w.settle('restart');
   }
 
   /** Wakes every waiter (as aborted) and detaches from the bus. */

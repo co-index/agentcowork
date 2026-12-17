@@ -39,7 +39,7 @@ async function connect(baseUrl: string, token: string): Promise<Client> {
 }
 
 describe('Hub restart recovery', () => {
-  it('reconnects with the same participant after the MCP session is lost', async () => {
+  it('resumes the old MCP session and the same participant after a restart', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'agentcowork-restart-'));
     directories.push(directory);
     const dbPath = join(directory, 'host.db');
@@ -81,7 +81,9 @@ describe('Hub restart recovery', () => {
       },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
     });
-    expect(staleSession.status).toBe(404);
+    // The restarted hub resumes the session the client still holds (design 9.1).
+    expect(staleSession.status).toBe(200);
+    expect(await staleSession.text()).toContain('msg_wait');
 
     const second = await connect(secondBase, token);
     const resumed = await call<ToolPayload>(second, 'room_join', {

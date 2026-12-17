@@ -14,7 +14,12 @@ export function makeServices(
     heartbeatSeconds?: number;
     msgBatchMaxChars?: number;
     idlePauseMs?: number;
+    humanWaitMs?: number;
     limits?: Partial<Limits>;
+    skillVersion?: string;
+    idleAfterMs?: number;
+    quietIdleMs?: number;
+    rotateChars?: number;
   } = {},
 ) {
   return createServices({
@@ -23,7 +28,12 @@ export function makeServices(
     heartbeatSeconds: opts.heartbeatSeconds ?? 0,
     msgBatchMaxChars: opts.msgBatchMaxChars,
     idlePauseMs: opts.idlePauseMs,
+    humanWaitMs: opts.humanWaitMs,
     limits: opts.limits,
+    skillVersion: opts.skillVersion,
+    idleAfterMs: opts.idleAfterMs,
+    quietIdleMs: opts.quietIdleMs,
+    rotateChars: opts.rotateChars,
   });
 }
 

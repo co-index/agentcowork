@@ -1,4 +1,10 @@
-import type { JoinResult, MessageView, SyncContext, WaitResult } from '@agentcowork/shared';
+import type {
+  ClientUsageResult,
+  JoinResult,
+  MessageView,
+  SyncContext,
+  WaitResult,
+} from '@agentcowork/shared';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -60,13 +66,18 @@ describe('MCP endpoint', () => {
     await expect(connect('acw_host_wrong')).rejects.toThrow();
   });
 
-  it('lists the ten tools from the design', async () => {
+  it('lists the fifteen tools from the design', async () => {
     const client = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         'board_get',
         'board_update',
+        'delivery_report',
+        'feedback_submit',
+        'host_transfer',
+        'knowledge_search',
+        'member_remove',
         'msg_list',
         'msg_post',
         'msg_wait',
@@ -342,6 +353,85 @@ describe('MCP endpoint', () => {
     }
     console.info(`[e2e] 3 agents x ${ROUNDS} rounds, ${conflicts} sync conflicts resolved`);
     await Promise.all(clients.map((c) => c.close()));
+  });
+
+  it('records the MCP client and the model the agent reports, and lists them in /api/clients', async () => {
+    const agent = await connect(auth.token, 'claude-code');
+    const created = await call<JoinResult>(agent, 'room_create', {
+      title: 'Client usage',
+      role: 'backend',
+      // A caller cannot forge the handshake: the hub replaces mcp_client.
+      client: { name: 'claude-code', model: 'claude-sonnet-4-5', mcp_client: { name: 'forged' } },
+    });
+    const p = await hub.services.repo.findParticipant(created.participant_id);
+    expect(p?.client).toMatchObject({
+      name: 'claude-code',
+      model: 'claude-sonnet-4-5',
+      mcp_client: { name: 'claude-code', version: '0.0.0' },
+    });
+
+    const res = await fetch(`${baseUrl}/api/clients`, {
+      headers: { authorization: `Bearer ${auth.token}` },
+    });
+    const usage = (await res.json()) as ClientUsageResult;
+    expect(usage.groups).toContainEqual(
+      expect.objectContaining({
+        tool: 'claude-code',
+        model: 'claude-sonnet-4-5',
+        rooms: expect.arrayContaining([created.room.slug]),
+      }),
+    );
+    expect(usage.members.find((m) => m.room === created.room.slug)).toMatchObject({
+      tool: 'claude-code',
+      model: 'claude-sonnet-4-5',
+      role: 'backend',
+    });
+    await agent.close();
+  });
+
+  it('retries a lost Claude Code response from the original cursor without duplicating the seat', async () => {
+    const client = await connect(auth.token, 'claude-code');
+    const peer = await connect();
+    const spy = vi.spyOn(hub.services.messages, 'wait');
+    const register = vi.spyOn(hub.services.waits, 'register');
+    try {
+      const host = await call<JoinResult>(client, 'room_create', {
+        title: 'lost wait',
+        role: 'backend',
+      });
+      const room = host.room.slug;
+      const ref = { room, participant_id: host.participant_id };
+      const guest = await call<JoinResult>(peer, 'room_join', { room, role: 'frontend' });
+      const request = { ...ref, after_seq: guest.sync.current_seq };
+      const pending = call<WaitResult>(client, 'msg_wait', request);
+      await vi.waitFor(() => expect(hub.services.access.isWaiting(ref.participant_id)).toBe(true));
+      expect(spy.mock.calls[0]![1].timeout_seconds).toBe(120);
+      expect(register.mock.calls[0]![0].timeoutMs).toBe(3000); // lower hub limit wins
+      const sent = await call<{ seq: number }>(peer, 'msg_post', {
+        room,
+        participant_id: guest.participant_id,
+        kind: 'chat',
+        content: 'wake up',
+        expected_last_seq: guest.sync.current_seq,
+        reply_token: guest.sync.reply_token,
+      });
+      // The server completed the first response, but the caller never consumed its new cursor.
+      await pending;
+      const retry = await call<WaitResult>(client, 'msg_wait', request);
+      expect(retry.messages.map((m) => m.seq)).toEqual([sent.seq]);
+      expect(retry.sync.current_seq).toBe(sent.seq);
+      expect(retry.members_status).toHaveLength(2);
+      const resumed = await call<JoinResult>(client, 'room_join', { ...ref, role: 'backend' });
+      expect(resumed.participant_id).toBe(ref.participant_id);
+      expect(resumed.room.host?.participant_id).toBe(ref.participant_id);
+      const replay = await call<WaitResult>(client, 'msg_wait', request);
+      expect(replay.messages.filter((m) => m.seq === sent.seq)).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+      register.mockRestore();
+      await client.close();
+      await peer.close();
+    }
   });
 
   it('caps msg_wait timeout below Antigravity 3-minute MCP deadline', async () => {

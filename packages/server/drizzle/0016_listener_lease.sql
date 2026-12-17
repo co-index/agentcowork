@@ -1,0 +1,1 @@
+ALTER TABLE `participants` ADD `listener_lease` text;

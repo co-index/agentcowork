@@ -7,3 +7,6 @@ coverage
 packages/server/web
 packages/server/skill
 .playwright-mcp
+
+# Agent worktrees
+.claude/worktrees/

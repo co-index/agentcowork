@@ -149,27 +149,20 @@ describe('StageService', () => {
     expect((await s.repo.findRoom('REQ-1'))?.stage).toBe('discuss');
   });
 
-  it('enforces the per-stage speaking limit and resets it on stage change', async () => {
+  it('has no per-stage speaking limit (design 8.3)', async () => {
     const { host, guest } = await roomWithTwo(s);
-    await s.stages.setByAgent(alice, {
-      room: 'REQ-1',
-      participant_id: host.participant_id,
-      stage: 'research',
-    });
-    let sync: SyncContext = (await refresh(s, bob, guest.participant_id, guest.sync.current_seq))
-      .sync;
-    for (let i = 0; i < 3; i++) sync = (await post(s, bob, guest, sync, `report ${i}`)).sync;
-    const err = await expectAppError(post(s, bob, guest, sync, 'one too many'), 'LIMIT_REACHED');
-    expect(err.data).toMatchObject({ limit: 3, used: 3 });
-
-    // The refused post did not burn the token.
-    await s.stages.setByAgent(alice, {
-      room: 'REQ-1',
-      participant_id: host.participant_id,
-      stage: 'discuss',
-    });
-    const fresh = await refresh(s, bob, guest.participant_id, sync.current_seq);
-    await post(s, bob, guest, fresh.sync, 'new stage, new budget');
+    for (const stage of ['research', 'finalize'] as const) {
+      await s.stages.setByAgent(alice, {
+        room: 'REQ-1',
+        participant_id: host.participant_id,
+        stage,
+      });
+      let sync: SyncContext = (await refresh(s, bob, guest.participant_id, guest.sync.current_seq))
+        .sync;
+      // Well past the old limit of 3 in these stages.
+      for (let i = 0; i < 10; i++) sync = (await post(s, bob, guest, sync, `${stage} ${i}`)).sync;
+      guest.sync = sync;
+    }
   });
 
   it('announces when every online participant is ready', async () => {

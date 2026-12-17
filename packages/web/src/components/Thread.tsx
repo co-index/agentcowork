@@ -1,8 +1,22 @@
 import type { MessageView } from '@agentcowork/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { RoomDetail } from '../lib/api';
-import { relativeTime, roleColor } from '../lib/format';
+import { Check, Reply } from 'lucide-react';
+import { groupNotices, relativeTime } from '../lib/format';
 import { Markdown } from './Markdown';
+import { Button } from './ui/button';
+import { cx } from './ui/cx';
+import { Avatar, Badge, Card, roleTone, type Tone } from './ui/misc';
+import { Select } from './ui/select';
+
+const KIND_TONES: Record<string, Tone> = {
+  question: 'blue',
+  answer: 'green',
+  proposal: 'purple',
+  objection: 'red',
+  decision: 'indigo',
+  report: 'teal',
+};
 
 const KIND_LABELS: Record<string, string> = {
   report: '报告',
@@ -20,15 +34,26 @@ interface Props {
   onLoadOlder: () => void;
   /** Starts a human reply to a question (resolves it, design 9.2). */
   onReply?: (m: MessageView) => void;
+  /** Pinned above the messages, e.g. the pending questions. */
+  banner?: ReactNode;
 }
 
-export function Thread({ messages, members, hasOlder, onLoadOlder, onReply }: Props) {
+export function Thread({ messages, members, hasOlder, onLoadOlder, onReply, banner }: Props) {
   const [role, setRole] = useState('');
   const roleOf = useMemo(() => new Map(members.map((m) => [m.participant_id, m.role])), [members]);
-  const roles = useMemo(() => [...new Set(members.map((m) => m.role))], [members]);
-  const visible = role
-    ? messages.filter((m) => m.participant_id && roleOf.get(m.participant_id) === role)
-    : messages;
+  /** Agents: their member's role; humans: the role they chose when speaking. */
+  const roleFor = (m: MessageView) =>
+    (m.participant_id ? roleOf.get(m.participant_id) : undefined) ?? m.sender_role ?? undefined;
+  const roles = useMemo(
+    () => [
+      ...new Set([
+        ...members.map((m) => m.role),
+        ...messages.flatMap((m) => (m.sender_role ? [m.sender_role] : [])),
+      ]),
+    ],
+    [members, messages],
+  );
+  const visible = role ? messages.filter((m) => roleFor(m) === role) : messages;
 
   // Stick to the bottom while the reader is already there.
   const scroller = useRef<HTMLDivElement>(null);
@@ -39,50 +64,42 @@ export function Thread({ messages, members, hasOlder, onLoadOlder, onReply }: Pr
   }, [visible.length]);
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-4 py-2 dark:border-zinc-800">
-        <h2 className="text-sm font-semibold">讨论</h2>
-        <label className="flex items-center gap-2 text-xs text-zinc-500">
-          按角色筛选
-          <select
-            className="rounded border border-zinc-300 bg-transparent px-1.5 py-1 text-xs dark:border-zinc-700"
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-          >
-            <option value="">全部</option>
-            {roles.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-        </label>
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-separator px-4">
+        <h2 className="text-[13px] font-semibold">讨论</h2>
+        <Select
+          size="sm"
+          aria-label="按角色筛选"
+          value={role}
+          onChange={setRole}
+          options={[
+            { value: '', label: '全部角色' },
+            ...roles.map((r) => ({ value: r, label: r })),
+          ]}
+        />
       </div>
+      {banner}
       <div
         ref={scroller}
         onScroll={(e) => {
           const el = e.currentTarget;
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
-        className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
+        className="relative flex min-h-0 flex-1 flex-col gap-[10px] overflow-y-auto px-4 py-3 [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-[56rem] [&>*]:shrink-0"
       >
         {hasOlder && !role && (
-          <button
-            onClick={onLoadOlder}
-            className="mx-auto block text-xs text-zinc-500 underline-offset-2 hover:underline"
-          >
+          <Button variant="plain" size="sm" onClick={onLoadOlder} className="mx-auto !w-auto">
             加载更早的消息
-          </button>
+          </Button>
         )}
-        {visible.map((m) => (
-          <MessageItem
-            key={m.seq}
-            m={m}
-            role={m.participant_id ? roleOf.get(m.participant_id) : undefined}
-            onReply={onReply}
-          />
-        ))}
-        {visible.length === 0 && <p className="text-center text-sm text-zinc-500">暂无消息</p>}
+        {groupNotices(visible).map((item) =>
+          Array.isArray(item) ? (
+            <NoticeGroup key={item[0]!.seq} notices={item} />
+          ) : (
+            <MessageItem key={item.seq} m={item} role={roleFor(item)} onReply={onReply} />
+          ),
+        )}
+        {visible.length === 0 && <p className="text-center text-sm text-label-3">暂无消息</p>}
       </div>
     </section>
   );
@@ -97,60 +114,47 @@ function MessageItem({
   role?: string;
   onReply?: (m: MessageView) => void;
 }) {
-  if (m.sender_type === 'system') {
-    return (
-      <div className="flex gap-2 text-xs text-zinc-500">
-        <span className="tabular-nums text-zinc-400">#{m.seq}</span>
-        <div className="min-w-0 flex-1 whitespace-pre-wrap">{m.content}</div>
-      </div>
-    );
-  }
+  if (m.sender_type === 'system') return <Notice m={m} />;
   const human = m.sender_type === 'human';
   return (
-    <article
-      className={`rounded-lg border px-3 py-2 ${
-        human
-          ? 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40'
-          : m.kind === 'objection'
-            ? 'border-rose-200 bg-white dark:border-rose-900 dark:bg-zinc-900'
-            : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900'
-      }`}
+    <Card
+      id={`msg-${m.seq}`}
+      className={cx(
+        'scroll-mt-3 px-4 py-3',
+        human && 'bg-orange/[0.06]',
+        !human && m.kind === 'objection' && 'shadow-[inset_3px_0_0_var(--c-red-dot)]',
+      )}
     >
-      <header className="mb-1 flex flex-wrap items-center gap-2 text-xs">
-        <span className="tabular-nums text-zinc-400">#{m.seq}</span>
-        <span className="font-semibold text-zinc-900 dark:text-zinc-100">{m.sender}</span>
-        {human && (
-          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-amber-900 dark:bg-amber-900 dark:text-amber-100">
-            人类
-          </span>
-        )}
-        {role && <span className={`rounded px-1.5 py-0.5 ${roleColor(role)}`}>{role}</span>}
+      <header className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+        <Avatar name={m.sender} role={role} size={22} />
+        <span className="text-[13px] font-semibold text-label">{m.sender}</span>
+        {human && <Badge tone="orange">人类</Badge>}
+        {role && <Badge tone={roleTone(role)}>{role}</Badge>}
         {KIND_LABELS[m.kind] && (
-          <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-            {KIND_LABELS[m.kind]}
-          </span>
+          <Badge tone={KIND_TONES[m.kind] ?? 'gray'}>{KIND_LABELS[m.kind]}</Badge>
         )}
-        {m.reply_to_seq && <span className="text-zinc-500">回复 #{m.reply_to_seq}</span>}
+        {m.reply_to_seq && <span className="text-label-3">回复 #{m.reply_to_seq}</span>}
         {m.mentions.length > 0 && (
-          <span className="text-zinc-500">
+          <span className="text-label-3">
             {m.mentions.map((t) => `@${t.replace(/^@/, '')}`).join(' ')}
           </span>
         )}
-        {m.ready && <span className="text-emerald-600 dark:text-emerald-400">✓ ready</span>}
-        <time className="ml-auto text-zinc-400" dateTime={m.created_at} title={m.created_at}>
+        {m.ready && (
+          <span className="inline-flex items-center gap-0.5 text-green">
+            <Check className="size-3.5" strokeWidth={2.4} aria-hidden />
+            <span className="sr-only">ready</span>
+          </span>
+        )}
+        <time className="ml-auto text-label-3" dateTime={m.created_at} title={m.created_at}>
           {relativeTime(m.created_at)}
         </time>
-        {m.kind === 'question' && onReply && (
-          <button onClick={() => onReply(m)} className="text-zinc-500 hover:underline">
-            回复
-          </button>
-        )}
+        <span className="tabular-nums text-label-4">#{m.seq}</span>
       </header>
       <Markdown text={m.content} />
       {m.evidence.length > 0 && (
-        <ul className="mt-2 space-y-0.5 border-t border-zinc-100 pt-1.5 text-xs text-zinc-500 dark:border-zinc-800">
+        <ul className="mt-2 space-y-0.5 rounded-[8px] bg-fill px-3 py-2 font-mono text-[12px] text-label-2">
           {m.evidence.map((e, i) => (
-            <li key={i} className="font-mono">
+            <li key={i} className="break-all">
               {e.repo ? `${e.repo}:` : ''}
               {e.path}
               {e.lines ? `#${e.lines}` : ''}
@@ -159,6 +163,59 @@ function MessageItem({
           ))}
         </ul>
       )}
-    </article>
+      {m.kind === 'question' && onReply && (
+        <div className="mt-2 flex">
+          <Button variant="plain" size="sm" onClick={() => onReply(m)} className="-ml-2.5">
+            <Reply className="size-4" strokeWidth={2} aria-hidden />
+            回复
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function NoticeGroup({ notices }: { notices: MessageView[] }) {
+  const [open, setOpen] = useState(false);
+  if (open) {
+    return (
+      <div className="space-y-1">
+        {notices.map((m) => (
+          <Notice key={m.seq} m={m} />
+        ))}
+        <button
+          onClick={() => setOpen(false)}
+          className="mx-auto block text-[12px] text-label-3 hover:text-label-2"
+        >
+          收起
+        </button>
+      </div>
+    );
+  }
+  const first = notices[0]!;
+  const last = notices[notices.length - 1]!;
+  return (
+    <button
+      onClick={() => setOpen(true)}
+      className="mx-auto !w-auto rounded-full bg-fill px-3 py-1 text-[12px] text-label-3 hover:bg-fill-2 hover:text-label-2"
+    >
+      {notices.length} 条房间通知（#{first.seq}–#{last.seq}）
+    </button>
+  );
+}
+
+/** A system message: one muted line, the full text on click. */
+function Notice({ m }: { m: MessageView }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <button
+      id={`msg-${m.seq}`}
+      onClick={() => setOpen(!open)}
+      className="flex w-full justify-center gap-2 text-center text-[12px] text-label-3"
+      title={open ? undefined : m.content}
+    >
+      <span className="tabular-nums text-label-4">#{m.seq}</span>
+      <span className={`min-w-0 ${open ? 'whitespace-pre-wrap' : 'truncate'}`}>{m.content}</span>
+    </button>
   );
 }

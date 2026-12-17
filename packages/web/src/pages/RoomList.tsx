@@ -1,12 +1,21 @@
-import type { RoomSummaryView } from '@agentcowork/shared';
+import type { RoomSummaryView, SearchHit } from '@agentcowork/shared';
+import { ChevronRight, Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { Api } from '../lib/api';
-import { relativeTime, STAGE_LABELS } from '../lib/format';
+import { SearchResults } from '../components/SearchResults';
+import { Button } from '../components/ui/button';
+import { fieldClass } from '../components/ui/field';
+import { Badge, Card, Dot, Note, type DotState } from '../components/ui/misc';
+import { PageShell } from '../components/ui/page-shell';
+import { Segmented } from '../components/ui/segmented';
+import { Select } from '../components/ui/select';
+import { ApiError, type Api } from '../lib/api';
+import { relativeTime, ROOM_TYPE_LABELS, STAGE_LABELS } from '../lib/format';
 
-const STATUS_STYLE: Record<string, string> = {
-  open: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200',
-  paused: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200',
-  closed: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
+const STATUS_DOT: Record<string, DotState> = { open: 'live', paused: 'working', closed: 'off' };
+const STATUS_COLOR: Record<string, string> = {
+  open: 'text-green',
+  paused: 'text-orange',
+  closed: 'text-label-3',
 };
 const STATUS_TEXT: Record<string, string> = { open: '进行中', paused: '已暂停', closed: '已关闭' };
 
@@ -15,6 +24,10 @@ export function RoomList({ api }: { api: Api }) {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'active' | 'all'>('active');
   const [showCreate, setShowCreate] = useState(false);
+  const [text, setText] = useState('');
+  const [search, setSearch] = useState<{ query: string; hits: SearchHit[] } | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     const load = () =>
@@ -27,83 +40,148 @@ export function RoomList({ api }: { api: Api }) {
     return () => clearInterval(timer);
   }, [api]);
 
+  const runSearch = async () => {
+    const query = text.trim();
+    if (query.length < 2) return;
+    setSearching(true);
+    setSearchError(null);
+    try {
+      setSearch({ query, hits: (await api.search(query)).hits });
+    } catch (err) {
+      setSearchError(
+        err instanceof ApiError && err.status === 404
+          ? '这个 Hub 版本还不支持搜索，升级后再试。'
+          : `搜索失败：${err instanceof Error ? err.message : '未知错误'}`,
+      );
+    } finally {
+      setSearching(false);
+    }
+  };
+  const onTextChange = (value: string) => {
+    setText(value);
+    if (!value.trim()) {
+      setSearch(null);
+      setSearchError(null);
+    }
+  };
+
   const shown = (rooms ?? []).filter((r) => filter === 'all' || r.status !== 'closed');
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
-      <div className="mb-6 flex items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">房间</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            房间由 agent 通过 <code className="font-mono">room_create</code>{' '}
-            创建；在这里旁观讨论、插话。
-          </p>
+    <PageShell
+      current="rooms"
+      title="房间"
+      subtitle={
+        <>
+          房间由 agent 通过 <code className="font-mono text-[13px]">room_create</code>{' '}
+          创建；在这里旁观讨论、插话。第一次用？看{' '}
+          <a href="#/guide" className="text-accent">
+            使用说明
+          </a>
+          。
+        </>
+      }
+      actions={
+        <>
+          <Segmented
+            aria-label="房间筛选"
+            value={filter}
+            onChange={setFilter}
+            items={[
+              { value: 'active', label: '进行中' },
+              { value: 'all', label: '全部' },
+            ]}
+          />
+          <Button variant="primary" onClick={() => setShowCreate(!showCreate)}>
+            <Plus className="size-4" strokeWidth={2} />
+            新建房间
+          </Button>
+        </>
+      }
+    >
+      <form
+        role="search"
+        className="mb-4 flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void runSearch();
+        }}
+      >
+        <div className="relative min-w-0 flex-1">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-label-3"
+            strokeWidth={2}
+          />
+          <input
+            type="search"
+            className={`${fieldClass} block h-9 pl-9`}
+            placeholder="搜索所有房间的结论板和发言（回车，至少 2 个字）"
+            value={text}
+            onChange={(e) => onTextChange(e.target.value)}
+            aria-label="搜索房间内容"
+          />
         </div>
-        <div className="flex rounded-lg border border-zinc-200 p-0.5 text-sm dark:border-zinc-800">
-          {(['active', 'all'] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`rounded-md px-3 py-1 ${filter === f ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-600 dark:text-zinc-400'}`}
-            >
-              {f === 'active' ? '进行中' : '全部'}
-            </button>
-          ))}
-        </div>
-        <a
-          href="#/connect"
-          className="rounded border border-zinc-300 px-3 py-2 text-sm font-medium dark:border-zinc-700"
-        >
-          接入 Agent
-        </a>
-        <button
-          onClick={() => setShowCreate(!showCreate)}
-          className="rounded bg-zinc-900 px-3 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
-        >
-          新建房间
-        </button>
-      </div>
+        <Button type="submit" variant="secondary" disabled={searching || text.trim().length < 2}>
+          搜索
+        </Button>
+      </form>
+      {searchError && <p className="mb-3 text-sm text-red">{searchError}</p>}
+      {search && <SearchResults hits={search.hits} query={search.query} />}
       {showCreate && <CreateRoom api={api} onCreated={() => setShowCreate(false)} />}
-      {error && <p className="text-sm text-rose-600">{error}</p>}
-      {rooms === null && !error && <p className="text-sm text-zinc-500">加载中…</p>}
-      {rooms !== null && shown.length === 0 && (
-        <div className="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700">
-          还没有房间。点右上角“接入 Agent”配置好你的 agent，然后对它说：“开一个房间讨论
+      {!search && error && <p className="mb-3 text-sm text-red">{error}</p>}
+      {!search && rooms === null && !error && <p className="text-sm text-label-2">加载中…</p>}
+      {!search && rooms !== null && shown.length === 0 && (
+        <Card className="p-8 text-center text-sm text-label-2">
+          还没有房间。打开“接入 Agent”配置好你的 agent，然后对它说：“开一个房间讨论
           &lt;需求&gt;，我是产品角色”。
-        </div>
+        </Card>
       )}
-      <ul className="divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
-        {shown.map((r) => (
-          <li key={r.id}>
-            <a
-              href={`#/rooms/${encodeURIComponent(r.slug)}`}
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
-            >
-              <span className="font-mono text-sm text-zinc-500">{r.slug}</span>
-              <span className="min-w-0 flex-1 truncate font-medium">{r.title}</span>
-              <span className="text-xs text-zinc-500">{r.type === 'bug' ? 'Bug' : '需求'}</span>
-              <span className="text-xs text-zinc-600 dark:text-zinc-400">
-                {STAGE_LABELS[r.stage] ?? r.stage}
-              </span>
-              <span className="text-xs text-zinc-500">{r.member_count} 人</span>
-              <span className={`rounded px-1.5 py-0.5 text-xs ${STATUS_STYLE[r.status] ?? ''}`}>
-                {STATUS_TEXT[r.status] ?? r.status}
-              </span>
-              <span className="w-20 text-right text-xs text-zinc-500">
-                {relativeTime(r.last_message_at)}
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </main>
+      {!search && shown.length > 0 && (
+        <Card className="overflow-hidden">
+          <ul className="divide-y divide-separator">
+            {shown.map((r) => (
+              <li key={r.id}>
+                <a
+                  href={`#/rooms/${encodeURIComponent(r.slug)}`}
+                  className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-fill"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">{r.title}</div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]">
+                      <span className="font-mono text-label-3">{r.slug}</span>
+                      <Badge
+                        tone={r.type === 'bug' ? 'red' : r.type === 'discussion' ? 'teal' : 'blue'}
+                      >
+                        {ROOM_TYPE_LABELS[r.type]?.short ?? r.type}
+                      </Badge>
+                      <Badge>{STAGE_LABELS[r.stage] ?? r.stage}</Badge>
+                      <span
+                        className={`inline-flex items-center gap-1.5 ${STATUS_COLOR[r.status] ?? 'text-label-3'}`}
+                      >
+                        <Dot state={STATUS_DOT[r.status] ?? 'off'} />
+                        {STATUS_TEXT[r.status] ?? r.status}
+                      </span>
+                      <span className="text-label-3 tabular-nums">{r.member_count} 人</span>
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-[12px] text-label-3">
+                    {relativeTime(r.last_message_at)}
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-label-4" strokeWidth={2} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </PageShell>
   );
 }
 
 function CreateRoom({ api, onCreated }: { api: Api; onCreated: () => void }) {
   const [title, setTitle] = useState('');
   const [requirement, setRequirement] = useState('');
-  const [type, setType] = useState<'feature' | 'bug'>('feature');
+  const [type, setType] = useState<'feature' | 'bug' | 'discussion'>('feature');
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -128,50 +206,66 @@ function CreateRoom({ api, onCreated }: { api: Api; onCreated: () => void }) {
   };
 
   return (
-    <form
-      className="mb-4 space-y-3 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void create();
-      }}
-    >
-      <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-        <input
-          className="rounded border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700"
-          placeholder="房间标题"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          maxLength={200}
-          aria-label="房间标题"
-          autoFocus
-        />
-        <select
-          className="rounded border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700"
-          value={type}
-          onChange={(e) => setType(e.target.value as 'feature' | 'bug')}
-          aria-label="房间类型"
-        >
-          <option value="feature">需求</option>
-          <option value="bug">Bug</option>
-        </select>
-      </div>
-      <textarea
-        className="min-h-20 w-full rounded border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700"
-        placeholder="需求或 Bug 描述（可选）"
-        value={requirement}
-        onChange={(e) => setRequirement(e.target.value)}
-        maxLength={50000}
-        aria-label="需求或 Bug 描述"
-      />
-      <div className="flex items-center gap-3">
-        <button
-          disabled={busy || !title.trim()}
-          className="rounded bg-zinc-900 px-3 py-2 text-sm text-white disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900"
-        >
-          创建并进入
-        </button>
-        {notice && <span className="text-sm text-rose-600">{notice}</span>}
-      </div>
-    </form>
+    <Card className="mb-4 p-4">
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void create();
+        }}
+      >
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+          <label className="block space-y-1.5">
+            <span className="block text-[13px] font-semibold">房间标题</span>
+            <input
+              className={`${fieldClass} block h-8`}
+              placeholder="房间标题"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={200}
+              aria-label="房间标题"
+              autoFocus
+            />
+          </label>
+          <div className="space-y-1.5">
+            <span className="block text-[13px] font-semibold">类型</span>
+            <Select
+              aria-label="房间类型"
+              className="w-full sm:w-44"
+              value={type}
+              onChange={(v) => setType(v as 'feature' | 'bug' | 'discussion')}
+              options={[
+                { value: 'feature', label: '需求（完整流程）' },
+                { value: 'bug', label: 'Bug 排查' },
+                { value: 'discussion', label: '问题讨论（只讨论）' },
+              ]}
+            />
+          </div>
+        </div>
+        <label className="block space-y-1.5">
+          <span className="block text-[13px] font-semibold">描述</span>
+          <textarea
+            className={`${fieldClass} min-h-20`}
+            placeholder={
+              type === 'discussion'
+                ? '要讨论的问题（可选）'
+                : type === 'bug'
+                  ? 'Bug 描述（可选）'
+                  : '需求描述（可选）'
+            }
+            value={requirement}
+            onChange={(e) => setRequirement(e.target.value)}
+            maxLength={50000}
+            aria-label="描述"
+          />
+        </label>
+        <div className="flex items-center gap-3">
+          <Button type="submit" variant="primary" disabled={busy || !title.trim()}>
+            创建并进入
+          </Button>
+          {notice && <Note tone="red">{notice}</Note>}
+        </div>
+      </form>
+    </Card>
   );
 }

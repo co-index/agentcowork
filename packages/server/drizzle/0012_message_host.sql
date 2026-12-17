@@ -1,0 +1,1 @@
+ALTER TABLE `messages` ADD `host_participant_id` text;

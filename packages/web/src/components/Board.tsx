@@ -1,29 +1,178 @@
-import type { BoardSectionView } from '@agentcowork/shared';
+import type {
+  BasedOn,
+  BoardSectionView,
+  DeliveryView,
+  PendingQuestionView,
+} from '@agentcowork/shared';
 import { useState } from 'react';
-import { ApiError, type Api } from '../lib/api';
-import { relativeTime, sortBoardKeys } from '../lib/format';
+import { ApiError, type Api, type RoomDetail } from '../lib/api';
+import { taskAvailability } from '../lib/development';
+import { boardLabel, relativeTime } from '../lib/format';
+import {
+  boardDocument,
+  boardSides,
+  documentFileName,
+  downloadText,
+  keysForSide,
+  TEST_VIEW,
+  TEST_VIEW_LABEL,
+} from '../lib/side-doc';
+import { ChevronDown, ChevronRight, ChevronsRight, Download } from 'lucide-react';
+import { DevTaskControl, DevTaskPanel, useDevTask } from './DevTask';
 import { Markdown } from './Markdown';
+import { Button, IconButton } from './ui/button';
+import { fieldClass } from './ui/field';
+import { Badge, Card } from './ui/misc';
+import { Select } from './ui/select';
+
+const ALL = '';
+
+/** Markers the hub writes where it masked something it took for a secret (design 10.1). */
+export function redactionCount(content: string): number {
+  return content.match(/\[REDACTED:[a-z_]+\]/g)?.length ?? 0;
+}
+
+export const REDACTION_TIP =
+  '这段内容写入时被自动脱敏，原文没有保存。若被替换的不是密钥（例如测试步骤、文件路径），请原作者核对并补回；不要把真实密钥贴回来。';
+
+function storedSide(slug: string): string {
+  try {
+    return localStorage.getItem(`agentcowork.boardSide.${slug}`) ?? ALL;
+  } catch {
+    return ALL;
+  }
+}
 
 export function Board({
   api,
   slug,
+  room,
   sections,
+  members,
+  pending,
+  deliveries,
   onChanged,
+  onCollapse,
 }: {
   api: Api;
   slug: string;
+  room: RoomDetail['room'];
   sections: Record<string, BoardSectionView>;
+  members: RoomDetail['members'];
+  pending: PendingQuestionView[];
+  /** Delivery records, added to the downloaded document. */
+  deliveries?: DeliveryView[];
   onChanged: () => void;
+  /** Folds the board column away (the room page then shows a rail to unfold it). */
+  onCollapse?: () => void;
 }) {
-  const keys = sortBoardKeys(Object.keys(sections));
+  const allKeys = Object.keys(sections);
+  const sides = boardSides(allKeys, members);
+  // Which side the reader looks at: shared sections plus that side's own context and plan.
+  const [side, setSideState] = useState(() => storedSide(slug));
+  const current =
+    (side === TEST_VIEW && room.type !== 'discussion') || sides.some((s) => s.handle === side)
+      ? side
+      : ALL;
+  const devTask = useDevTask(slug, room, sections);
+  const setSide = (value: string) => {
+    devTask.close();
+    setSideState(value);
+    try {
+      localStorage.setItem(`agentcowork.boardSide.${slug}`, value);
+    } catch {
+      // ignore
+    }
+  };
+  const keys = keysForSide(allKeys, current || null);
+  // Remounts the jump menu after each jump, so it shows "跳到…" again and the same entry works twice.
+  const [jumps, setJumps] = useState(0);
+  const download = () =>
+    downloadText(
+      documentFileName(slug, current || null),
+      boardDocument({
+        room,
+        board: sections,
+        members,
+        pending,
+        deliveries,
+        handle: current || null,
+      }),
+    );
+
   return (
-    <section className="flex min-h-0 min-w-0 flex-col">
-      <div className="border-b border-zinc-200 px-4 py-2 dark:border-zinc-800">
-        <h2 className="text-sm font-semibold">结论板</h2>
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-separator px-4 py-2">
+        {onCollapse && (
+          <IconButton label="收起结论板" size="sm" className="-ml-1.5" onClick={onCollapse}>
+            <ChevronsRight className="size-3.5" strokeWidth={2.2} />
+          </IconButton>
+        )}
+        <h2 className="mr-1 shrink-0 text-[13px] font-semibold">结论板</h2>
+        {allKeys.length > 0 && (
+          <Select
+            aria-label="查看哪一端"
+            size="sm"
+            value={current}
+            onChange={setSide}
+            options={[
+              { value: ALL, label: '全部', hint: `${allKeys.length} 项` },
+              // Discussion rooms build nothing and have no test document.
+              ...(room.type === 'discussion' ? [] : [{ value: TEST_VIEW, label: TEST_VIEW_LABEL }]),
+              ...sides.map((s) => ({
+                value: s.handle,
+                label: s.label,
+                hint: s.gone ? '已离开' : undefined,
+              })),
+            ]}
+            className="max-w-[11rem]"
+          />
+        )}
+        {keys.length > 1 && (
+          <Select
+            key={jumps}
+            aria-label="跳到"
+            size="sm"
+            value=""
+            placeholder="跳到…"
+            onChange={(key) => {
+              document
+                .getElementById(`board-${key}`)
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              setJumps((n) => n + 1);
+            }}
+            options={keys.map((key) => ({ value: key, label: boardLabel(key) }))}
+            className="max-w-[10rem]"
+          />
+        )}
+        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
+          <DevTaskControl
+            availability={taskAvailability(room, members)}
+            side={current}
+            onCopy={(m) => void devTask.copy(m)}
+          />
+          <Button
+            variant="tinted"
+            size="sm"
+            disabled={allKeys.length === 0}
+            onClick={download}
+            title={
+              current === TEST_VIEW
+                ? '下载测试文档（Markdown）：需求、测试用例与结果、接口契约、决定、待确认问题，附各端方案'
+                : current
+                  ? '下载这一端的文档（Markdown）：需求、本端现状与方案、接口契约、决定、待办、测试文档、待确认问题，附其他端方案'
+                  : '下载完整结论板（Markdown）'
+            }
+          >
+            <Download className="size-3.5" strokeWidth={2.2} />
+            下载
+          </Button>
+        </div>
       </div>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+      {devTask.task && <DevTaskPanel task={devTask.task} onClose={devTask.close} />}
+      <div className="relative min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3">
         {keys.length === 0 && (
-          <p className="text-sm text-zinc-500">还没有内容。可以新建一个 Board section。</p>
+          <p className="text-center text-sm text-label-3">还没有内容。可以新建一个结论板条目。</p>
         )}
         {keys.map((key) => (
           <Section key={key} api={api} slug={slug} section={sections[key]!} onChanged={onChanged} />
@@ -97,63 +246,79 @@ function Section({
   };
 
   return (
-    <article className="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-      <header className="flex items-center gap-2 px-3 py-2 text-xs">
+    <Card id={`board-${section.key}`} className="scroll-mt-3 overflow-hidden">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2.5 text-[12px]">
         <button
           onClick={() => setOpen(!open)}
-          className="font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100"
+          className="inline-flex items-center gap-1 text-[13px] font-semibold text-label"
           aria-expanded={open}
+          title={section.key}
         >
-          {open ? '▾' : '▸'} {section.key}
+          {open ? (
+            <ChevronDown className="size-3.5 text-label-3" strokeWidth={2.4} aria-hidden />
+          ) : (
+            <ChevronRight className="size-3.5 text-label-3" strokeWidth={2.4} aria-hidden />
+          )}
+          {boardLabel(section.key)}
         </button>
-        <span className="text-zinc-500">v{section.version}</span>
-        <span className="ml-auto text-zinc-500">
+        <span className="tabular-nums text-label-3">v{section.version}</span>
+        <BasedOnLabel basedOn={section.based_on} />
+        {redactionCount(section.content) > 0 && (
+          <Badge tone="orange" title={REDACTION_TIP}>
+            含 {redactionCount(section.content)} 处脱敏
+          </Badge>
+        )}
+        <span className="ml-auto text-label-3">
           {section.updated_by} · {relativeTime(section.updated_at)}
         </span>
-        <button
+        <Button
+          variant="plain"
+          size="sm"
           onClick={() => (editing ? cancelEdit() : startEdit())}
-          className="text-zinc-500 hover:underline"
+          className="h-6 px-2 text-[12px]"
         >
           {editing ? '取消' : '编辑'}
-        </button>
+        </Button>
         {section.version > 1 && (
-          <button onClick={() => void toggleHistory()} className="text-zinc-500 hover:underline">
+          <Button
+            variant="plain"
+            size="sm"
+            onClick={() => void toggleHistory()}
+            className="h-6 px-2 text-[12px]"
+          >
             {history ? '收起历史' : '历史'}
-          </button>
+          </Button>
         )}
       </header>
       {open && (
-        <div className="border-t border-zinc-100 px-3 py-2 dark:border-zinc-800">
+        <div className="border-t border-separator px-4 py-3">
           {editing ? (
             <>
               <textarea
-                className="min-h-32 w-full rounded border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700"
+                className={`${fieldClass} min-h-48 font-mono text-[13px]`}
                 value={draft.content}
                 onChange={(e) => setDraft({ ...draft, content: e.target.value })}
                 maxLength={50000}
                 aria-label={`${section.key} 内容`}
               />
               {conflict && (
-                <details
-                  open
-                  className="mt-2 rounded border border-amber-300 p-2 text-sm dark:border-amber-800"
-                >
-                  <summary className="cursor-pointer text-xs text-amber-800 dark:text-amber-300">
+                <details open className="mt-2 rounded-[8px] bg-orange/10 p-3 text-sm">
+                  <summary className="cursor-pointer text-[12px] font-medium text-orange">
                     最新内容 v{conflict.version}（{conflict.updated_by}）
                   </summary>
-                  <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap text-xs">
+                  <pre className="relative mt-1 max-h-64 overflow-auto text-[12px] whitespace-pre-wrap">
                     {conflict.content}
                   </pre>
                 </details>
               )}
-              <div className="mt-2 flex items-center gap-2">
-                <button
-                  onClick={() => void save()}
-                  className="rounded bg-zinc-900 px-3 py-1 text-xs text-white dark:bg-zinc-100 dark:text-zinc-900"
-                >
+              <div className="mt-3 flex items-center gap-2">
+                <Button variant="primary" onClick={() => void save()}>
                   保存
-                </button>
-                {notice && <span className="text-xs text-rose-600">{notice}</span>}
+                </Button>
+                <Button variant="secondary" onClick={cancelEdit}>
+                  取消
+                </Button>
+                {notice && <span className="text-[12px] text-red">{notice}</span>}
               </div>
             </>
           ) : (
@@ -162,18 +327,34 @@ function Section({
         </div>
       )}
       {history && (
-        <ol className="space-y-2 border-t border-zinc-100 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950">
+        <ol className="divide-y divide-separator border-t border-separator bg-fill/50">
           {history.slice(1).map((v) => (
-            <li key={v.version}>
-              <p className="text-xs text-zinc-500">
-                v{v.version} · {v.updated_by} · {relativeTime(v.updated_at)}
+            <li key={v.version} className="px-4 py-3">
+              <p className="mb-1 text-[12px] text-label-3">
+                <span className="tabular-nums">v{v.version}</span> · {v.updated_by} ·{' '}
+                {relativeTime(v.updated_at)}
+                {v.based_on && ' · '}
+                <BasedOnLabel basedOn={v.based_on} />
               </p>
               <Markdown text={v.content} />
             </li>
           ))}
         </ol>
       )}
-    </article>
+    </Card>
+  );
+}
+
+function BasedOnLabel({ basedOn }: { basedOn?: BasedOn }) {
+  if (!basedOn || (!basedOn.branch && !basedOn.commit)) return null;
+  const commit = basedOn.commit?.slice(0, 7);
+  return (
+    <span className="text-label-3" title="这一版结论所基于的代码分支 / commit">
+      基于{' '}
+      {[basedOn.branch, commit && (basedOn.branch ? `@ ${commit}` : commit)]
+        .filter(Boolean)
+        .join(' ')}
+    </span>
   );
 }
 
@@ -198,44 +379,37 @@ function NewSection({ api, slug, onChanged }: { api: Api; slug: string; onChange
 
   if (!open) {
     return (
-      <button
-        onClick={() => setOpen(true)}
-        className="text-left text-sm text-zinc-500 hover:underline"
-      >
-        + 新建 Board section
-      </button>
+      <Button variant="plain" onClick={() => setOpen(true)} className="self-start">
+        + 新建结论板条目
+      </Button>
     );
   }
   return (
-    <div className="space-y-2 rounded-lg border border-dashed border-zinc-300 p-3 dark:border-zinc-700">
+    <Card className="space-y-2 p-4">
       <input
-        className="w-full rounded border border-zinc-300 bg-transparent px-2 py-1 text-sm font-mono dark:border-zinc-700"
-        placeholder="例如 contract 或 plan.frontend"
+        className={`${fieldClass} font-mono`}
+        placeholder="key，例如 contract（接口契约）或 plan.frontend（前端方案）"
         value={key}
         onChange={(e) => setKey(e.target.value)}
-        aria-label="Board section key"
+        aria-label="条目 key"
       />
       <textarea
-        className="min-h-24 w-full rounded border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700"
+        className={`${fieldClass} min-h-24`}
         placeholder="Markdown 内容"
         value={content}
         onChange={(e) => setContent(e.target.value)}
         maxLength={50000}
-        aria-label="新 Board section 内容"
+        aria-label="新条目内容"
       />
-      <div className="flex gap-2">
-        <button
-          onClick={() => void save()}
-          disabled={!key.trim()}
-          className="rounded bg-zinc-900 px-3 py-1 text-xs text-white disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900"
-        >
+      <div className="flex items-center gap-2">
+        <Button variant="primary" onClick={() => void save()} disabled={!key.trim()}>
           创建
-        </button>
-        <button onClick={() => setOpen(false)} className="text-xs text-zinc-500 hover:underline">
+        </Button>
+        <Button variant="secondary" onClick={() => setOpen(false)}>
           取消
-        </button>
-        {notice && <span className="text-xs text-rose-600">{notice}</span>}
+        </Button>
+        {notice && <span className="text-[12px] text-red">{notice}</span>}
       </div>
-    </div>
+    </Card>
   );
 }
